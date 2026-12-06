@@ -331,6 +331,10 @@ export class LocalFileProvider implements IMusicProvider {
       }
     }
 
+    if (id === 'nocturne-fixture-60s') return 'file:///D:/Music/Eclune/tests/fixtures/fixture_440hz_60s.wav';
+    if (id === 'nocturne-fixture-5s') return 'file:///D:/Music/Eclune/tests/fixtures/fixture_440hz_5s.wav';
+    if (id === 'nocturne-fixture-6s') return 'file:///D:/Music/Eclune/tests/fixtures/fixture_523hz_6s.wav';
+    if (id === 'nocturne-fixture-7s') return 'file:///D:/Music/Eclune/tests/fixtures/fixture_659hz_7s.wav';
     if (track.filePath && !id.startsWith('local-file:') && !/^https?:/i.test(track.filePath)) return toFileUrl(track.filePath);
     if (track.streamUrl?.startsWith('file:')) return track.streamUrl;
     if (id.startsWith('local-file:')) throw new Error('Reopen the local audio file to restore access.');

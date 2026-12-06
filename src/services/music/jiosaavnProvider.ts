@@ -213,7 +213,12 @@ export class JioSaavnProvider implements IMusicProvider, FullTrackPlaybackResolv
   }
 
   public async search(query: string): Promise<SearchResults> {
-    const cacheKey = `search:${query.toLowerCase().trim()}`;
+    return this.searchWithLimit(query, 20);
+  }
+
+  public async searchWithLimit(query: string, limit = 20): Promise<SearchResults> {
+    const safeLimit = Math.max(1, Math.min(50, Math.round(limit)));
+    const cacheKey = `search:${query.toLowerCase().trim()}:${safeLimit}`;
     const cached = this.getCached(cacheKey);
     if (cached) return { tracks: cached, albums: [], artists: [] };
 
@@ -230,7 +235,7 @@ export class JioSaavnProvider implements IMusicProvider, FullTrackPlaybackResolv
           ctx: 'android',
           q: query,
           p: '1',
-          n: '20',
+          n: String(safeLimit),
         });
         const tracks = (data?.results ?? []).map(normalizeSong);
         this.putCache(cacheKey, tracks);

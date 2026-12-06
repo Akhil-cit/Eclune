@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { GripVertical, ListMusic, Music, Play, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { GripVertical, ListMusic, Music, Play, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { usePlayerStore } from '@/stores/playerStore';
+import { useRecommendationStore } from '@/stores/recommendationStore';
 import { useUIStore } from '@/stores/uiStore';
 
 export function QueueDrawer() {
@@ -18,8 +19,13 @@ export function QueueDrawer() {
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
   const reorderQueue = usePlayerStore((s) => s.reorderQueue);
   const clearQueue = usePlayerStore((s) => s.clearQueue);
+  const dismissSmartMix = usePlayerStore((s) => s.dismissSmartMix);
+  const refreshSmartMix = usePlayerStore((s) => s.refreshSmartMix);
+
+  const smartMix = useRecommendationStore((s) => s.smartMix);
 
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
+  const [refreshingMix, setRefreshingMix] = useState(false);
 
   if (overlayMode !== 'queue') return null;
 
@@ -30,7 +36,7 @@ export function QueueDrawer() {
   return (
     <aside
       aria-label="Playback Queue"
-      className="fixed top-9 right-0 bottom-20 w-80 sm:w-96 z-40 bg-[#0d0d11]/95 backdrop-blur-2xl border-l border-white/[0.08] flex flex-col shadow-2xl"
+      className="fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-[calc(58px+env(safe-area-inset-bottom))] md:inset-x-auto md:top-9 md:right-0 md:bottom-20 md:w-96 z-40 bg-[#0d0d11]/95 backdrop-blur-2xl md:border-l border-white/[0.08] flex flex-col shadow-2xl"
     >
       <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.08]">
         <div className="flex items-center gap-2">
@@ -57,7 +63,7 @@ export function QueueDrawer() {
             type="button"
             onClick={() => setOverlayMode('none')}
             aria-label="Close Queue"
-            className="p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/10 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -65,6 +71,49 @@ export function QueueDrawer() {
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+        {smartMix?.active && (
+          <section
+            data-testid="smart-mix-banner"
+            className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-indigo-500/15 border border-indigo-400/25"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-white truncate">
+                  {smartMix.title}
+                </p>
+                <p className="text-[10px] text-indigo-200/75 truncate">
+                  {smartMix.contextLabel || 'Genre & mood weighted mix'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                disabled={refreshingMix}
+                onClick={() => {
+                  setRefreshingMix(true);
+                  void refreshSmartMix().finally(() => setRefreshingMix(false));
+                }}
+                aria-label="Refresh Smart Mix"
+                title="Refresh Smart Mix"
+                className="p-2 rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshingMix ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={dismissSmartMix}
+                aria-label="Dismiss Smart Mix"
+                title="Dismiss Smart Mix"
+                className="p-2 rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* Now Playing */}
         <section className="space-y-2">
           <p className="text-[11px] font-medium uppercase tracking-wider text-white/45">
@@ -162,7 +211,7 @@ export function QueueDrawer() {
                     type="button"
                     onClick={() => removeFromQueue(idx)}
                     aria-label={`Remove ${track.title} from queue`}
-                    className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-white/40 hover:text-white hover:bg-white/10 cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 rounded-md text-white/45 hover:text-white hover:bg-white/10 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

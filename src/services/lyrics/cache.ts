@@ -5,14 +5,34 @@ interface CachedLyricsEntry {
   cachedAt: number;
 }
 
-const STORAGE_KEY = 'nocturne:lyrics_cache';
+const STORAGE_KEY = 'nocturne:lyrics_cache_v2';
 const MAX_CACHE_ENTRIES = 200;
 
-function makeCacheKey(title: string, artist: string, album?: string): string {
+export const MIN_LYRICS_OFFSET_MS = -5000;
+export const MAX_LYRICS_OFFSET_MS = 5000;
+
+export function clampLyricsOffsetMs(offsetMs: number): number {
+  if (!Number.isFinite(offsetMs)) return 0;
+  return Math.max(
+    MIN_LYRICS_OFFSET_MS,
+    Math.min(MAX_LYRICS_OFFSET_MS, Math.round(offsetMs))
+  );
+}
+
+function makeCacheKey(
+  title: string,
+  artist: string,
+  album?: string,
+  duration?: number
+): string {
   const normTitle = title.trim().toLowerCase();
   const normArtist = artist.trim().toLowerCase();
   const normAlbum = (album ?? '').trim().toLowerCase();
-  return `${normArtist}::${normTitle}::${normAlbum}`;
+  const durBucket =
+    typeof duration === 'number' && Number.isFinite(duration) && duration > 0
+      ? String(Math.round(duration / 4) * 4)
+      : '';
+  return `${normArtist}::${normTitle}::${normAlbum}::${durBucket}`;
 }
 
 async function readStore(): Promise<Record<string, CachedLyricsEntry>> {
@@ -85,17 +105,27 @@ export class LyricsCache {
   public async get(
     title: string,
     artist: string,
-    album?: string
+    album?: string,
+    duration?: number
   ): Promise<SyncedLyrics | null> {
     await this.ensureHydrated();
-    const key = makeCacheKey(title, artist, album);
+    const key = makeCacheKey(title, artist, album, duration);
     const exact = this.memoryCache.get(key);
     if (exact) return exact.lyrics;
 
     if (album) {
-      const withoutAlbum = makeCacheKey(title, artist);
+      const withoutAlbum = makeCacheKey(title, artist, undefined, duration);
       const fallback = this.memoryCache.get(withoutAlbum);
       if (fallback) return fallback.lyrics;
+    }
+
+    // Allow manual local-lrc imports saved without duration to resolve cleanly
+    if (duration) {
+      const localKey = makeCacheKey(title, artist, album);
+      const localMatch = this.memoryCache.get(localKey);
+      if (localMatch?.lyrics.provider === 'local-lrc') {
+        return localMatch.lyrics;
+      }
     }
 
     return null;
@@ -105,10 +135,11 @@ export class LyricsCache {
     title: string,
     artist: string,
     lyrics: SyncedLyrics,
-    album?: string
+    album?: string,
+    duration?: number
   ): Promise<void> {
     await this.ensureHydrated();
-    const key = makeCacheKey(title, artist, album);
+    const key = makeCacheKey(title, artist, album, duration);
     this.memoryCache.set(key, {
       lyrics,
       cachedAt: Date.now(),
@@ -140,20 +171,71 @@ export const lyricsCache = new LyricsCache();
 export async function getCachedLyrics(
   title: string,
   artist: string,
-  album?: string
+  album?: string,
+  duration?: number
 ): Promise<SyncedLyrics | null> {
-  return lyricsCache.get(title, artist, album);
+  return lyricsCache.get(title, artist, album, duration);
 }
 
 export async function setCachedLyrics(
   title: string,
   artist: string,
   lyrics: SyncedLyrics,
-  album?: string
+  album?: string,
+  duration?: number
 ): Promise<void> {
-  return lyricsCache.set(title, artist, lyrics, album);
+  return lyricsCache.set(title, artist, lyrics, album, duration);
 }
 
 export async function clearLyricsCache(): Promise<void> {
   return lyricsCache.clear();
+}
+
+export async function getTrackLyricsOffset(trackId: string): Promise<number> {
+  const key = `lyrics-offset:${trackId}`;
+  try {
+    if (typeof window !== 'undefined' && window.electronAPI?.storageGet) {
+      const val = await window.electronAPI.storageGet<number>(key);
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        return clampLyricsOffsetMs(val);
+      }
+    }
+  } catch {
+    // Fallback to localStorage
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed)) return clampLyricsOffsetMs(parsed);
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 0;
+}
+
+export async function setTrackLyricsOffset(
+  trackId: string,
+  offsetMs: number
+): Promise<void> {
+  const clamped = clampLyricsOffsetMs(offsetMs);
+  const key = `lyrics-offset:${trackId}`;
+  try {
+    if (typeof window !== 'undefined' && window.electronAPI?.storageSet) {
+      await window.electronAPI.storageSet(key, clamped);
+      return;
+    }
+  } catch {
+    // Fallback to localStorage
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(key, String(clamped));
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }

@@ -256,6 +256,141 @@ export class ItunesProvider implements IMusicProvider {
       albums: Array.from(albumMap.values()),
     };
   }
+
+  /**
+   * Fetches live top-songs chart entries via Apple Music Marketing Tools / iTunes RSS.
+   */
+  public async fetchTopSongsChart(
+    country = 'us',
+    limit = 50
+  ): Promise<Track[]> {
+    const safeLimit = Math.max(1, Math.min(100, Math.round(limit)));
+    const safeCountry = country.toLowerCase();
+
+    // Primary: Apple Marketing Tools v2 RSS (clean JSON + high-res artwork)
+    try {
+      const res = await fetch(
+        `https://rss.applemarketingtools.com/api/v2/${safeCountry}/music/most-played/${safeLimit}/songs.json`,
+        { headers: { Accept: 'application/json' } }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          feed?: {
+            results?: Array<{
+              id?: string;
+              name?: string;
+              artistName?: string;
+              artistId?: string;
+              artworkUrl100?: string;
+              url?: string;
+              releaseDate?: string;
+              contentAdvisoryRating?: string;
+            }>;
+          };
+        };
+        const items = data.feed?.results ?? [];
+        if (items.length > 0) {
+          return items
+            .filter((item) => item.id && item.name)
+            .map((item) => {
+              const cover = (item.artworkUrl100 ?? '')
+                .replace(/\d+x\d+bb/i, '600x600bb');
+              const artistName = item.artistName || 'Unknown Artist';
+              const track: Track = {
+                id: `itunes:${item.id}`,
+                title: item.name!,
+                artist: artistName,
+                artists: [
+                  {
+                    id: item.artistId
+                      ? `itunes:artist:${item.artistId}`
+                      : `itunes:artist:${artistName.toLowerCase()}`,
+                    name: artistName,
+                  },
+                ],
+                album: {
+                  id: `itunes:chart:${safeCountry}:${item.id}`,
+                  title: 'Top Charts',
+                  cover,
+                  artist: artistName,
+                  releaseDate: item.releaseDate,
+                },
+                duration: 0,
+                cover,
+                isLocal: false,
+                catalogUrl: item.url,
+                explicit: item.contentAdvisoryRating === 'Explicit',
+                provider: 'itunes',
+                isLossless: false,
+                isPreview: true,
+                availability: 'metadata',
+                metadataProvider: 'itunes',
+              };
+              this.trackCache.set(track.id, track);
+              return track;
+            });
+        }
+      }
+    } catch {
+      // Fallback to legacy iTunes RSS endpoint below
+    }
+
+    // Fallback: iTunes legacy RSS JSON
+    try {
+      const res = await fetch(
+        `https://itunes.apple.com/${safeCountry}/rss/topsongs/limit=${safeLimit}/json`,
+        { headers: { Accept: 'application/json' } }
+      );
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        feed?: {
+          entry?: Array<{
+            id?: { attributes?: { 'im:id'?: string }; label?: string };
+            'im:name'?: { label?: string };
+            'im:artist'?: { label?: string };
+            'im:image'?: Array<{ label?: string }>;
+            'im:collection'?: { 'im:name'?: { label?: string } };
+          }>;
+        };
+      };
+      const entries = data.feed?.entry ?? [];
+      return entries
+        .filter((e) => e['im:name']?.label)
+        .map((e, idx) => {
+          const rawId = e.id?.attributes?.['im:id'] || `${safeCountry}-${idx}`;
+          const title = e['im:name']?.label || 'Untitled';
+          const artistName = e['im:artist']?.label || 'Unknown Artist';
+          const images = e['im:image'] ?? [];
+          const bestImg = images[images.length - 1]?.label ?? '';
+          const cover = bestImg.replace(/\d+x\d+bb/i, '600x600bb');
+          const track: Track = {
+            id: `itunes:${rawId}`,
+            title,
+            artist: artistName,
+            artists: [{ id: `itunes:artist:${artistName.toLowerCase()}`, name: artistName }],
+            album: {
+              id: `itunes:chart:${safeCountry}:${rawId}`,
+              title: e['im:collection']?.['im:name']?.label || 'Top Charts',
+              cover,
+              artist: artistName,
+            },
+            duration: 0,
+            cover,
+            isLocal: false,
+            catalogUrl: e.id?.label,
+            provider: 'itunes',
+            isLossless: false,
+            isPreview: true,
+            availability: 'metadata',
+            metadataProvider: 'itunes',
+          };
+          this.trackCache.set(track.id, track);
+          return track;
+        });
+    } catch {
+      return [];
+    }
+  }
 }
 
 export const itunesProvider = new ItunesProvider();

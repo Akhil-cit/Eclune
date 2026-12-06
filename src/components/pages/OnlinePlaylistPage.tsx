@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, Heart, ListMusic, ListPlus, Play, Shuffle } from 'lucide-react';
+import { VirtualizedTrackTable } from '@/components/ui/VirtualizedTrackTable';
 import { musicProviderManager } from '@/services/music/provider';
 import type { OnlinePlaylist, Track } from '@/services/music/types';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -177,47 +178,14 @@ export function OnlinePlaylistPage() {
         </div>
       </div>
 
-      <div className="divide-y divide-white/[0.05] rounded-2xl bg-white/[0.02] border border-white/[0.06]">
-        {playlist.tracks.map((track: Track, idx: number) => (
-          <div
-            key={`${track.id}-${idx}`}
-            onClick={() => {
-              setQueue(playlist.tracks, idx);
-              void play(track);
-            }}
-            className="flex items-center gap-4 px-4 py-2.5 hover:bg-white/[0.05] transition-colors cursor-pointer"
-          >
-            <span className="w-6 text-xs text-white/40 tabular-nums text-right">{idx + 1}</span>
-            <img
-              src={track.cover}
-              alt={track.title}
-              className="w-10 h-10 rounded-lg object-cover bg-white/5 shrink-0"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-white truncate">{track.title}</p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(
-                    `/artist/${encodeURIComponent(track.artists?.[0]?.id ?? `name:${track.artist}`)}?name=${encodeURIComponent(track.artist)}`
-                  );
-                }}
-                className="text-xs text-white/50 hover:text-white hover:underline truncate block text-left cursor-pointer"
-              >
-                {track.artist}
-              </button>
-            </div>
-            <span className="text-xs text-white/40 tabular-nums">
-              {track.duration
-                ? `${Math.floor(track.duration / 60)}:${Math.floor(track.duration % 60)
-                    .toString()
-                    .padStart(2, '0')}`
-                : ''}
-            </span>
-          </div>
-        ))}
-      </div>
+      <VirtualizedTrackTable
+        tracks={playlist.tracks}
+        onPlayTrack={(track, idx) => {
+          setQueue(playlist.tracks, idx);
+          void play(track);
+        }}
+        emptyMessage="No tracks in this playlist."
+      />
     </div>
   );
 }

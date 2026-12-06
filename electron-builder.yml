@@ -1,6 +1,6 @@
-appId: com.nocturne.app
-productName: Nocturne
-copyright: Copyright © 2024 Nocturne
+appId: com.eclune.app
+productName: Eclune
+copyright: Copyright © 2026 Eclune
 
 directories:
   output: release
@@ -28,4 +28,4 @@ electronDownload:
 publish:
   provider: github
   owner: Akhil-cit
-  repo: Nocturne
+  repo: Eclune

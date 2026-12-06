@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Disc3, Heart, Play, Radio, Shuffle, User } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Disc3, Heart, Play, Radio, Shuffle, User } from 'lucide-react';
 import { musicProviderManager } from '@/services/music/provider';
+import { collapseArtistTracks } from '@/services/music/trackMatcher';
 import { getArtistRadio } from '@/services/music/recommendationService';
 import type { ArtistDetail, Track } from '@/services/music/types';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -17,6 +18,7 @@ export function ArtistPage() {
   const [artist, setArtist] = useState<ArtistDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showAlternates, setShowAlternates] = useState(false);
 
   const setQueue = usePlayerStore((s) => s.setQueue);
   const play = usePlayerStore((s) => s.play);
@@ -50,9 +52,22 @@ export function ArtistPage() {
       )
     : false;
 
+  const { canonicalTracks, alternateTracks } = useMemo(() => {
+    if (!artist) return { canonicalTracks: [] as Track[], alternateTracks: [] as Track[] };
+    const collapsed = collapseArtistTracks(artist.topTracks);
+    const mergedAlts = [...(artist.alternateVersions ?? []), ...collapsed.alternates];
+    const seenAltIds = new Set<string>();
+    const uniqueAlts = mergedAlts.filter((t) => {
+      if (seenAltIds.has(t.id)) return false;
+      seenAltIds.add(t.id);
+      return true;
+    });
+    return { canonicalTracks: collapsed.canonical, alternateTracks: uniqueAlts };
+  }, [artist]);
+
   const handlePlayAll = (shuffle = false) => {
-    if (!artist || artist.topTracks.length === 0) return;
-    const list = [...artist.topTracks];
+    if (!artist || canonicalTracks.length === 0) return;
+    const list = [...canonicalTracks];
     if (shuffle) {
       for (let i = list.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -123,7 +138,7 @@ export function ArtistPage() {
             {artist.name}
           </h1>
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
-            {artist.topTracks.length > 0 && (
+            {canonicalTracks.length > 0 && (
               <>
                 <button
                   type="button"
@@ -144,7 +159,7 @@ export function ArtistPage() {
                   data-testid="artist-radio-btn"
                   onClick={() => {
                     void getArtistRadio(artist.name).then((radio) => {
-                      const list = radio.length > 0 ? radio : artist.topTracks;
+                      const list = radio.length > 0 ? radio : canonicalTracks;
                       if (list.length > 0) {
                         setQueue(list, 0);
                         void play(list[0]);
@@ -188,15 +203,15 @@ export function ArtistPage() {
       )}
 
       {/* Popular Tracks */}
-      {artist.topTracks.length > 0 && (
+      {canonicalTracks.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-white">Popular Tracks</h2>
           <div className="divide-y divide-white/[0.05] rounded-2xl bg-white/[0.02] border border-white/[0.06]">
-            {artist.topTracks.slice(0, 15).map((track: Track, idx: number) => (
+            {canonicalTracks.slice(0, 15).map((track: Track, idx: number) => (
               <div
                 key={`${track.id}-${idx}`}
                 onClick={() => {
-                  setQueue(artist.topTracks, idx);
+                  setQueue(canonicalTracks, idx);
                   void play(track);
                 }}
                 className="flex items-center gap-4 px-4 py-2.5 hover:bg-white/[0.05] transition-colors cursor-pointer"
@@ -204,10 +219,14 @@ export function ArtistPage() {
                 <span className="w-5 text-xs text-white/40 tabular-nums text-right">
                   {idx + 1}
                 </span>
-                <img
+                <ArtworkImage
                   src={track.cover}
                   alt={track.title}
+                  type="track"
+                  title={track.title}
+                  artist={track.artist}
                   className="w-10 h-10 rounded-lg object-cover bg-white/5 shrink-0"
+                  iconClassName="w-4 h-4 text-white/25"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-white truncate">{track.title}</p>
@@ -223,6 +242,65 @@ export function ArtistPage() {
               </div>
             ))}
           </div>
+
+          {alternateTracks.length > 0 && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setShowAlternates((v) => !v)}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-white/70 hover:text-white transition-colors cursor-pointer"
+              >
+                {showAlternates ? (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5" />
+                )}
+                Alternate Versions &amp; Soundtracks ({alternateTracks.length})
+              </button>
+
+              {showAlternates && (
+                <div className="mt-2 divide-y divide-white/[0.05] rounded-2xl bg-white/[0.02] border border-white/[0.06]">
+                  {alternateTracks.map((track: Track, idx: number) => (
+                    <div
+                      key={`${track.id}-alt-${idx}`}
+                      onClick={() => {
+                        setQueue(alternateTracks, idx);
+                        void play(track);
+                      }}
+                      className="flex items-center gap-4 px-4 py-2.5 hover:bg-white/[0.05] transition-colors cursor-pointer"
+                    >
+                      <span className="w-5 text-xs text-white/35 tabular-nums text-right">
+                        {idx + 1}
+                      </span>
+                      <ArtworkImage
+                        src={track.cover}
+                        alt={track.title}
+                        type="track"
+                        title={track.title}
+                        artist={track.artist}
+                        className="w-9 h-9 rounded-lg object-cover bg-white/5 shrink-0"
+                        iconClassName="w-4 h-4 text-white/25"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-white/85 truncate">{track.title}</p>
+                        <p className="text-xs text-white/45 truncate">
+                          {track.album?.title}
+                          {track.provider ? ` · ${track.provider}` : ''}
+                        </p>
+                      </div>
+                      <span className="text-xs text-white/40 tabular-nums">
+                        {track.duration
+                          ? `${Math.floor(track.duration / 60)}:${Math.floor(track.duration % 60)
+                              .toString()
+                              .padStart(2, '0')}`
+                          : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 

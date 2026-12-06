@@ -105,6 +105,7 @@ export interface SearchResults {
 export interface ArtistDetail extends Artist {
   bio?: string;
   topTracks: Track[];
+  alternateVersions?: Track[];
   albums: Album[];
   singles?: Album[];
   relatedArtists?: Artist[];
@@ -159,6 +160,7 @@ export interface SyncedLyrics {
   lines: LyricLine[];
   provider: string;
   hasWordLevel: boolean;
+  isSynced?: boolean;
 }
 
 export type RepeatMode = 'off' | 'all' | 'one';

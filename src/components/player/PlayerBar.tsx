@@ -12,11 +12,14 @@ import {
   SkipBack,
   SkipForward,
   Sparkles,
+  Radio,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import Slider from '@/components/ui/Slider';
 import SleepTimerButton from '@/components/ui/SleepTimerButton';
+import { SyncModal } from '@/components/sync/SyncModal';
+import { useSyncStore } from '@/stores/syncStore';
 import ArtworkImage from '@/components/ui/ArtworkImage';
 import { lyricSyncEngine } from '@/services/lyrics/sync';
 import { useLightingStore } from '@/stores/lightingStore';
@@ -76,7 +79,7 @@ export function PlayerBar() {
 
     api.sendMiniPlayerState({
       title: currentTrack?.title ?? 'No track playing',
-      artist: currentTrack?.artist ?? 'Nocturne',
+      artist: currentTrack?.artist ?? 'Eclune',
       cover: currentTrack?.cover || undefined,
       isPlaying,
       lyricLine: activeLine?.text,
@@ -224,6 +227,7 @@ export function PlayerBar() {
 
           <button
             type="button"
+            data-testid="player-toggle-btn"
             onClick={() => void toggle()}
             disabled={!currentTrack || isLoading}
             aria-label={isPlaying ? 'Pause' : 'Play'}
@@ -311,6 +315,16 @@ export function PlayerBar() {
         </button>
 
         <SleepTimerButton align="up" />
+
+        <button
+          type="button"
+          onClick={() => navigate('/sync')}
+          title="Music Sync"
+          aria-label="Open Music Sync"
+          className="p-2 rounded-lg text-white/55 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+        >
+          <Radio className="w-4 h-4" />
+        </button>
 
         <button
           type="button"

@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Copy, Minus, Square, X } from 'lucide-react';
+import { isElectron } from '@/utils/platform';
 
 export function Titlebar() {
   const [isMaximized, setIsMaximized] = useState(false);
+  const electronEnv = isElectron();
 
   useEffect(() => {
+    if (!electronEnv) return;
     const api = window.electronAPI;
     if (!api) return;
 
@@ -21,7 +24,11 @@ export function Titlebar() {
       mounted = false;
       unsubscribe?.();
     };
-  }, []);
+  }, [electronEnv]);
+
+  if (!electronEnv) {
+    return null;
+  }
 
   const handleMinimize = () => {
     window.electronAPI?.minimize();
@@ -36,11 +43,11 @@ export function Titlebar() {
   };
 
   return (
-    <header className="h-8 w-full shrink-0 flex items-center justify-between px-3 bg-white/[0.03] backdrop-blur-xl border-b border-white/[0.06] select-none z-40 [-webkit-app-region:drag]">
+    <header className="hidden md:flex h-8 w-full shrink-0 items-center justify-between px-3 bg-white/[0.03] backdrop-blur-xl border-b border-white/[0.06] select-none z-40 [-webkit-app-region:drag]">
       <div className="flex items-center gap-2">
         <span className="w-2 h-2 rounded-full bg-white/70 shadow-[0_0_8px_rgba(255,255,255,0.4)]" />
         <span className="text-[11px] font-medium tracking-widest uppercase text-white/55">
-          Nocturne
+          Eclune
         </span>
       </div>
 

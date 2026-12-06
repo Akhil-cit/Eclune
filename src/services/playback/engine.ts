@@ -70,6 +70,21 @@ export class PlaybackEngine extends EventTarget {
 
     this.bindAudioEvents();
     this.initMediaSession();
+    if (
+      typeof window !== 'undefined' &&
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem('nocturne_qa') === '1'
+    ) {
+      (window as unknown as { __nocturneAudioDiag?: () => unknown }).__nocturneAudioDiag = () => ({
+        timeMs: Math.round(this.getCurrentTime() * 1000),
+        durationMs: Math.round((this.audio.duration || 0) * 1000),
+        paused: this.audio.paused,
+        readyState: this.audio.readyState,
+        networkState: this.audio.networkState,
+        src: this.audio.currentSrc || '',
+        trackId: this.getCurrentTrack()?.id || null,
+      });
+    }
   }
 
   public static getInstance(): PlaybackEngine {
@@ -978,6 +993,35 @@ export class PlaybackEngine extends EventTarget {
       array[i] = array[j];
       array[j] = tmp;
     }
+  }
+
+  public teardown(): void {
+    this.clearRecoveryTimers();
+    this.loadSequence += 1;
+    this.openingSequence = null;
+    this.selectedSource = null;
+    this.userPaused = true;
+    this.playing = false;
+    this.paused = false;
+
+    try {
+      this.audio.pause();
+      this.audio.removeAttribute('src');
+      this.audio.load();
+    } catch {
+      // Ignore audio teardown errors during unload
+    }
+
+    if (this.audioContext && this.audioContext.state === 'running') {
+      void this.audioContext.suspend().catch(() => undefined);
+    }
+
+    this.updateMediaSessionState('none');
+    this.updateMediaSessionMetadata(null);
+    this.setStatus('idle');
+    this.emit('loading', { loading: false });
+    this.emit('sourcechange', { source: null });
+    this.emit('pause', { track: this.getCurrentTrack() });
   }
 
   public dispose(): void {

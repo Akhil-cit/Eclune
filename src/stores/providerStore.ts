@@ -5,10 +5,22 @@ import type {
   ProviderHealth,
 } from '@/services/music/types';
 
+export type HomeLanguageFilter =
+  | 'All'
+  | 'Tamil'
+  | 'English'
+  | 'Hindi'
+  | 'Telugu'
+  | 'Malayalam'
+  | 'Punjabi'
+  | 'K-Pop'
+  | 'Spanish';
+
 interface PersistedProviderSettings {
   enabledProviders: Record<string, boolean>;
   providerPriority: Record<string, number>;
   preferredDiscovery: string;
+  preferredHomeLanguage: HomeLanguageFilter;
   lyricsSource: 'lrclib' | 'local';
   preferredQuality: AudioQualityPreference;
   strictQuality: boolean;
@@ -19,6 +31,7 @@ interface PersistedProviderSettings {
 
 export interface ProviderStoreState extends PersistedProviderSettings {
   setPreferredDiscovery: (id: string) => void;
+  setPreferredHomeLanguage: (lang: HomeLanguageFilter) => void;
   setLyricsSource: (source: 'lrclib' | 'local') => void;
   health: ProviderHealth[];
   hydrated: boolean;
@@ -53,6 +66,7 @@ const DEFAULT_SETTINGS: PersistedProviderSettings = {
     jiosaavn: 5,
   },
   preferredDiscovery: 'tracks',
+  preferredHomeLanguage: 'All',
   lyricsSource: 'lrclib',
   preferredQuality: 'lossless',
   strictQuality: false,
@@ -122,6 +136,7 @@ export const useProviderStore = create<ProviderStoreState>((set, get) => {
       enabledProviders: state.enabledProviders,
       providerPriority: state.providerPriority,
       preferredDiscovery: state.preferredDiscovery,
+      preferredHomeLanguage: state.preferredHomeLanguage,
       preferredQuality: state.preferredQuality,
       lyricsSource: state.lyricsSource,
       strictQuality: state.strictQuality,
@@ -147,6 +162,7 @@ export const useProviderStore = create<ProviderStoreState>((set, get) => {
       update({ providerPriority: Object.fromEntries(ordered.map((p, i) => [p, i + 1])) });
     },
     setPreferredDiscovery: (preferredDiscovery) => update({ preferredDiscovery }),
+    setPreferredHomeLanguage: (preferredHomeLanguage) => update({ preferredHomeLanguage }),
     setLyricsSource: (lyricsSource) => update({ lyricsSource }),
     setPreferredQuality: (preferredQuality) => update({ preferredQuality }),
     setStrictQuality: (strictQuality) => update({ strictQuality }),

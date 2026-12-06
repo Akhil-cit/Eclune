@@ -10,6 +10,7 @@ import ArtistPage from '@/components/pages/ArtistPage';
 import AlbumPage from '@/components/pages/AlbumPage';
 import OnlinePlaylistPage from '@/components/pages/OnlinePlaylistPage';
 import InsightsPage from '@/components/pages/InsightsPage';
+import { SyncPage } from '@/components/pages/SyncPage';
 import SearchPage from '@/components/pages/SearchPage';
 import { PageErrorBoundary } from '@/components/ui/PageErrorBoundary';
 import NowPlaying from '@/components/player/NowPlaying';
@@ -39,6 +40,7 @@ export default function App() {
             }
           />
           <Route path="/library" element={<LibraryPage />} />
+          <Route path="/sync" element={<PageErrorBoundary pageName="Music Sync"><SyncPage /></PageErrorBoundary>} />
           <Route path="/playlist/:id" element={<PlaylistDetailPage />} />
           <Route path="/artist/:id" element={<ArtistPage />} />
           <Route path="/album/:id" element={<AlbumPage />} />

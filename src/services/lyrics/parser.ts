@@ -1,8 +1,8 @@
-import type { LyricLine, LyricWord } from '../music/types';
+import type { LyricLine, LyricWord, SyncedLyrics } from '../music/types';
 
-const TIMESTAMP_REGEX = /\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/g;
-const OFFSET_REGEX = /^\[offset:\s*([+-]?\d+)\s*\]$/i;
-const INLINE_WORD_REGEX = /<(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?>([^<]*)/g;
+const TIMESTAMP_REGEX = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+const OFFSET_REGEX = /^\[offset:\s*([+-]?\d+(?:\.\d+)?)\s*\]$/i;
+const INLINE_WORD_REGEX = /<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>([^<]*)/g;
 
 function parseTimestampToSeconds(
   minutesStr: string,
@@ -82,7 +82,10 @@ export function parseLRC(lrcText: string): LyricLine[] {
     const trimmed = rawLine.trim();
     const offsetMatch = trimmed.match(OFFSET_REGEX);
     if (offsetMatch) {
-      offsetSec = parseInt(offsetMatch[1], 10) / 1000;
+      const parsedOffset = parseFloat(offsetMatch[1]);
+      if (Number.isFinite(parsedOffset)) {
+        offsetSec = parsedOffset / 1000;
+      }
     }
   }
 
@@ -185,4 +188,23 @@ export function estimateWordTimings(
   }
 
   return words;
+}
+
+export function buildPlainLyrics(
+  plainText: string,
+  provider = 'lrclib'
+): SyncedLyrics | null {
+  if (!plainText || !plainText.trim()) return null;
+  const lines: LyricLine[] = plainText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((text) => ({ time: 0, text }));
+  if (lines.length === 0) return null;
+  return {
+    lines,
+    provider,
+    hasWordLevel: false,
+    isSynced: false,
+  };
 }

@@ -56,7 +56,7 @@ export function InsightsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `nocturne-insights-${range}.json`;
+    a.download = `eclune-insights-${range}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -77,7 +77,7 @@ export function InsightsPage() {
             onClick={() => setWrappedOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-[#0a0a0a] text-xs font-semibold hover:scale-105 transition-transform cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5" /> Nocturne Wrapped
+            <Sparkles className="w-3.5 h-3.5" /> Eclune Wrapped
           </button>
           <button
             type="button"
@@ -255,7 +255,7 @@ export function InsightsPage() {
         >
           <div className="max-w-md w-full rounded-3xl bg-gradient-to-b from-indigo-500/20 to-white/[0.03] border border-white/15 p-8 space-y-6">
             <span className="text-[11px] uppercase tracking-widest text-indigo-300 font-semibold">
-              Nocturne Wrapped · {range.toUpperCase()}
+              Eclune Wrapped · {range.toUpperCase()}
             </span>
             <div className="space-y-2">
               <p className="text-5xl font-bold text-white tabular-nums">

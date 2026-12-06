@@ -46,3 +46,16 @@ export function detectLyricsLanguage(lines: string[]): string {
 
   return 'en';
 }
+
+export type TextScriptKind = 'tamil-unicode' | 'tamil-romanized' | 'indic' | 'latin';
+
+export function detectTextScript(text: string): TextScriptKind {
+  const sample = String(text || '').trim();
+  if (!sample) return 'latin';
+  if (/[\u0B80-\u0BFF]/.test(sample)) return 'tamil-unicode';
+  if (/[\u0900-\u097F\u0D00-\u0D7F\u0C00-\u0C7F\u0C80-\u0CFF\u0980-\u09FF\u0A00-\u0A7F]/.test(sample)) {
+    return 'indic';
+  }
+  if (ROMANIZED_TAMIL_HINT.test(sample)) return 'tamil-romanized';
+  return 'latin';
+}

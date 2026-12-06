@@ -61,11 +61,14 @@ export function savePlaybackSessionNow(): void {
   const s = usePlayerStore.getState();
   if (!s.currentTrack && s.queue.length === 0) return;
 
+  const liveTime = playbackEngine.getCurrentTime();
+  const effectiveTime = liveTime > 0 ? liveTime : s.currentTime;
+
   const payload: PersistedPlaybackSession = {
     version: 1,
     savedAt: Date.now(),
     currentTrack: s.currentTrack ? stripEphemeralStream(s.currentTrack) : null,
-    currentTime: Number.isFinite(s.currentTime) ? s.currentTime : 0,
+    currentTime: Number.isFinite(effectiveTime) ? effectiveTime : 0,
     queue: s.queue.slice(0, 1000).map(stripEphemeralStream),
     queueIndex: s.queueIndex,
     shuffleActive: s.shuffleActive,
@@ -177,8 +180,23 @@ export function initSessionPersistence(): void {
   });
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', () => {
+    let didTeardown = false;
+    const handleDeterministicTeardown = () => {
+      if (didTeardown) return;
+      didTeardown = true;
       savePlaybackSessionNow();
+      playbackEngine.teardown();
+    };
+
+    // Bind both pagehide and beforeunload for tab/task/app close on desktop, mobile browsers & WebViews.
+    // Do NOT stop on visibilitychange so normal backgrounding / screen lock keeps MediaSession audio alive.
+    window.addEventListener('pagehide', handleDeterministicTeardown);
+    window.addEventListener('beforeunload', handleDeterministicTeardown);
+    window.addEventListener('pageshow', (event) => {
+      didTeardown = false;
+      if (event.persisted && playbackEngine.getStatus() === 'idle') {
+        restorePlaybackSession();
+      }
     });
   }
 }

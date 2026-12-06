@@ -3,24 +3,39 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   Disc3,
+  Flame,
   FolderOpen,
+  Globe,
   Heart,
   Import,
   Library,
   ListMusic,
   Music,
   Play,
+  RefreshCw,
   Repeat,
   Search,
+  Settings,
+  Sparkles,
+  TrendingUp,
+  X,
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import ArtworkImage from '@/components/ui/ArtworkImage';
 import { HorizontalCarousel } from '@/components/ui/HorizontalCarousel';
+import {
+  HOME_LANGUAGE_PILLS,
+  loadHomeDiscovery,
+  type HomeDiscoverySnapshot,
+} from '@/services/music/libraryDiscovery';
 import { musicProviderManager } from '@/services/music/provider';
 import type { Track } from '@/services/music/types';
 import { useImportStore } from '@/stores/importStore';
 import { useLibraryStore } from '@/stores/libraryStore';
 import { useOnRepeatStore } from '@/stores/onRepeatStore';
 import { usePlayerStore } from '@/stores/playerStore';
+import { useProviderStore } from '@/stores/providerStore';
+import { useRecommendationStore } from '@/stores/recommendationStore';
 
 export function getGreeting(date = new Date()): string {
   const hour = date.getHours();
@@ -52,6 +67,35 @@ export function HomePage() {
 
   const setQueue = usePlayerStore((s) => s.setQueue);
   const play = usePlayerStore((s) => s.play);
+  const startSmartMix = usePlayerStore((s) => s.startSmartMix);
+  const dismissSmartMix = usePlayerStore((s) => s.dismissSmartMix);
+  const refreshSmartMix = usePlayerStore((s) => s.refreshSmartMix);
+
+  const smartMix = useRecommendationStore((s) => s.smartMix);
+  const preferredHomeLanguage = useProviderStore((s) => s.preferredHomeLanguage);
+  const setPreferredHomeLanguage = useProviderStore((s) => s.setPreferredHomeLanguage);
+
+  const [refreshingMix, setRefreshingMix] = useState(false);
+  const [discovery, setDiscovery] = useState<HomeDiscoverySnapshot | null>(null);
+  const [discoveryLoading, setDiscoveryLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setDiscoveryLoading(true);
+    loadHomeDiscovery(preferredHomeLanguage)
+      .then((snap) => {
+        if (!cancelled) setDiscovery(snap);
+      })
+      .catch(() => {
+        // Keep existing snapshot on transient network failures
+      })
+      .finally(() => {
+        if (!cancelled) setDiscoveryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [preferredHomeLanguage]);
 
   const recentTracks = useLibraryStore((s) => s.recentlyPlayed);
   const favoriteTracks = useLibraryStore((s) => s.favorites);
@@ -108,7 +152,7 @@ export function HomePage() {
     onRepeatTracks.length > 0;
 
   return (
-    <div className="min-h-full px-8 py-8 max-w-6xl mx-auto space-y-10">
+    <div className="min-h-full px-4 sm:px-8 py-6 sm:py-8 max-w-6xl mx-auto space-y-8 sm:space-y-10">
       <input
         ref={fileInputRef}
         type="file"
@@ -127,7 +171,7 @@ export function HomePage() {
       >
         <div>
           <p className="text-xs uppercase tracking-widest text-white/40 mb-1">
-            Nocturne
+            Eclune
           </p>
           <h1 data-testid="home-greeting" className="text-3xl font-semibold tracking-tight text-white">
             {greeting}
@@ -155,8 +199,89 @@ export function HomePage() {
             <Search className="w-4 h-4" />
             Search music
           </Button>
+          <button
+            type="button"
+            onClick={() => navigate('/settings')}
+            aria-label="Open Settings"
+            className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-white/80 cursor-pointer"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
         </div>
       </motion.section>
+
+      {/* Sticky Multi-Language Quick-Filter Pills */}
+      <nav
+        aria-label="Language discovery filter"
+        className="sticky top-0 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 py-2.5 bg-[#0a0a0a]/85 backdrop-blur-xl border-b border-white/[0.05] flex items-center gap-2 overflow-x-auto no-scrollbar"
+      >
+        {HOME_LANGUAGE_PILLS.map((lang) => {
+          const active = preferredHomeLanguage === lang;
+          return (
+            <button
+              key={lang}
+              type="button"
+              onClick={() => setPreferredHomeLanguage(lang)}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                active
+                  ? 'bg-white text-[#0a0a0a] shadow-sm'
+                  : 'bg-white/[0.06] hover:bg-white/12 text-white/75 hover:text-white border border-white/[0.08]'
+              }`}
+            >
+              {lang}
+            </button>
+          );
+        })}
+      </nav>
+
+      {smartMix?.active && (
+        <section
+          data-testid="home-smart-mix-banner"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-indigo-500/12 border border-indigo-400/25"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5 text-indigo-300" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-white truncate">{smartMix.title}</p>
+              <p className="text-xs text-white/55 truncate">
+                {smartMix.tracks.length} tracks · {smartMix.contextLabel || 'Genre & mood weighted mix'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void startSmartMix(smartMix.tracks, { title: smartMix.title, seedTrackIds: smartMix.seedTrackIds })}
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              Play Mix
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={refreshingMix}
+              onClick={() => {
+                setRefreshingMix(true);
+                void refreshSmartMix().finally(() => setRefreshingMix(false));
+              }}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshingMix ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <button
+              type="button"
+              onClick={dismissSmartMix}
+              aria-label="Dismiss Smart Mix"
+              className="p-2 rounded-xl bg-white/[0.06] hover:bg-white/12 text-white/60 hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </section>
+      )}
 
       {!hasContent ? (
         <motion.section
@@ -404,6 +529,243 @@ export function HomePage() {
           )}
         </>
       )}
+
+      {/* Charts: Billboard Top 50 & Top 150 Hits */}
+      <section className="space-y-8" aria-label="Charts and Discovery">
+        {/* Billboard Top 50 */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Flame className="w-4 h-4 text-amber-400" />
+              <h2 className="text-base font-medium text-white/90">
+                Billboard Top 50
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/discover/playlist/chart%3Abillboard-top-50')}
+              className="text-xs text-white/55 hover:text-white cursor-pointer"
+            >
+              View all 50
+            </button>
+          </div>
+
+          {discoveryLoading && !discovery ? (
+            <div className="flex gap-4 overflow-hidden">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="w-40 h-52 shrink-0 rounded-xl bg-white/[0.04] animate-pulse" />
+              ))}
+            </div>
+          ) : discovery && discovery.billboardTop50.length > 0 ? (
+            <HorizontalCarousel ariaLabel="Billboard Top 50" className="pb-2">
+              {discovery.billboardTop50.slice(0, 20).map((track, idx) => (
+                <button
+                  key={`${track.id}-${idx}`}
+                  type="button"
+                  onClick={() => playFromList(discovery.billboardTop50, idx)}
+                  className="group w-40 shrink-0 text-left rounded-xl p-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] transition-all cursor-pointer"
+                >
+                  <div className="relative w-full aspect-square rounded-lg bg-white/5 overflow-hidden mb-2.5 flex items-center justify-center">
+                    <ArtworkImage
+                      src={track.cover}
+                      alt={track.title}
+                      type="track"
+                      title={track.title}
+                      artist={track.artist}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      iconClassName="w-8 h-8 text-white/25"
+                    />
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md text-[10px] font-semibold text-white tabular-nums">
+                      #{idx + 1}
+                    </span>
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <span className="w-10 h-10 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center shadow-lg">
+                        <Play className="w-4 h-4 fill-current ml-0.5" />
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-sm font-medium text-white truncate">{track.title}</p>
+                  <p className="text-xs text-white/45 truncate">{track.artist}</p>
+                </button>
+              ))}
+            </HorizontalCarousel>
+          ) : (
+            <p className="text-xs text-white/40">Charts are unavailable offline.</p>
+          )}
+        </div>
+
+        {/* Top 150 Hits */}
+        {discovery && discovery.top150Hits.length > 0 && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-base font-medium text-white/90">
+                  Top 150 Hits
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/discover/playlist/chart%3Atop-150-hits')}
+                className="text-xs text-white/55 hover:text-white cursor-pointer"
+              >
+                Open full chart ({discovery.top150Hits.length})
+              </button>
+            </div>
+
+            <HorizontalCarousel ariaLabel="Top 150 Hits" className="pb-2">
+              {discovery.top150Hits.slice(0, 20).map((track, idx) => (
+                <button
+                  key={`${track.id}-150-${idx}`}
+                  type="button"
+                  onClick={() => playFromList(discovery.top150Hits, idx)}
+                  className="group w-40 shrink-0 text-left rounded-xl p-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] transition-all cursor-pointer"
+                >
+                  <div className="relative w-full aspect-square rounded-lg bg-white/5 overflow-hidden mb-2.5 flex items-center justify-center">
+                    <ArtworkImage
+                      src={track.cover}
+                      alt={track.title}
+                      type="track"
+                      title={track.title}
+                      artist={track.artist}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      iconClassName="w-8 h-8 text-white/25"
+                    />
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md text-[10px] font-semibold text-white tabular-nums">
+                      #{idx + 1}
+                    </span>
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <span className="w-10 h-10 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center shadow-lg">
+                        <Play className="w-4 h-4 fill-current ml-0.5" />
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-sm font-medium text-white truncate">{track.title}</p>
+                  <p className="text-xs text-white/45 truncate">{track.artist}</p>
+                </button>
+              ))}
+            </HorizontalCarousel>
+          </div>
+        )}
+
+        {/* Trending by Language */}
+        {discovery?.languageShelves.map((shelf) => (
+          <div key={shelf.id} className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-sky-400" />
+                <div>
+                  <h2 className="text-base font-medium text-white/90">{shelf.title}</h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate(`/discover/playlist/${encodeURIComponent(shelf.id)}`)}
+                className="text-xs text-white/55 hover:text-white cursor-pointer"
+              >
+                View all
+              </button>
+            </div>
+
+            <HorizontalCarousel ariaLabel={shelf.title} className="pb-2">
+              {shelf.tracks.slice(0, 15).map((track, idx) => (
+                <button
+                  key={`${shelf.id}-${track.id}-${idx}`}
+                  type="button"
+                  onClick={() => playFromList(shelf.tracks, idx)}
+                  className="group w-40 shrink-0 text-left rounded-xl p-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] transition-all cursor-pointer"
+                >
+                  <div className="relative w-full aspect-square rounded-lg bg-white/5 overflow-hidden mb-2.5 flex items-center justify-center">
+                    <ArtworkImage
+                      src={track.cover}
+                      alt={track.title}
+                      type="track"
+                      title={track.title}
+                      artist={track.artist}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      iconClassName="w-8 h-8 text-white/25"
+                    />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <span className="w-10 h-10 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center shadow-lg">
+                        <Play className="w-4 h-4 fill-current ml-0.5" />
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-sm font-medium text-white truncate">{track.title}</p>
+                  <p className="text-xs text-white/45 truncate">{track.artist}</p>
+                </button>
+              ))}
+            </HorizontalCarousel>
+          </div>
+        ))}
+
+        {/* Genres Hubs */}
+        {discovery && discovery.genreShelves.length > 0 && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-medium text-white/90">Browse by Genre</h2>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {discovery.genreShelves.map((genre) => (
+                <button
+                  key={genre.id}
+                  type="button"
+                  onClick={() => navigate(`/discover/playlist/${encodeURIComponent(genre.id)}`)}
+                  className="p-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-left transition-colors cursor-pointer"
+                >
+                  <p className="text-sm font-medium text-white truncate">{genre.title}</p>
+                  <p className="text-xs text-white/45 truncate mt-0.5">{genre.subtitle}</p>
+                </button>
+              ))}
+            </div>
+
+            {discovery.genreShelves.slice(0, 4).map((shelf) => (
+              <div key={`${shelf.id}-shelf`} className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium text-white/85">{shelf.title}</h3>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/discover/playlist/${encodeURIComponent(shelf.id)}`)}
+                    className="text-xs text-white/55 hover:text-white cursor-pointer"
+                  >
+                    View all
+                  </button>
+                </div>
+                <HorizontalCarousel ariaLabel={shelf.title} className="pb-2">
+                  {shelf.tracks.slice(0, 12).map((track, idx) => (
+                    <button
+                      key={`${shelf.id}-trk-${track.id}-${idx}`}
+                      type="button"
+                      onClick={() => playFromList(shelf.tracks, idx)}
+                      className="group w-36 sm:w-40 shrink-0 text-left rounded-xl p-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] transition-all cursor-pointer"
+                    >
+                      <div className="relative w-full aspect-square rounded-lg bg-white/5 overflow-hidden mb-2 flex items-center justify-center">
+                        <ArtworkImage
+                          src={track.cover}
+                          alt={track.title}
+                          type="track"
+                          title={track.title}
+                          artist={track.artist}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          iconClassName="w-8 h-8 text-white/25"
+                        />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <span className="w-10 h-10 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center shadow-lg">
+                            <Play className="w-4 h-4 fill-current ml-0.5" />
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-sm font-medium text-white truncate">{track.title}</p>
+                      <p className="text-xs text-white/45 truncate">{track.artist}</p>
+                    </button>
+                  ))}
+                </HorizontalCarousel>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

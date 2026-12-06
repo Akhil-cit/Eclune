@@ -84,7 +84,7 @@ export class LyricSyncEngine {
 
   private computeState(rawTime: number): LyricSyncState {
     const lines = this.lyrics?.lines;
-    if (!lines || lines.length === 0) {
+    if (!lines || lines.length === 0 || this.lyrics?.isSynced === false) {
       this.cachedState = {
         lineIndex: -1,
         wordIndex: -1,
@@ -94,7 +94,9 @@ export class LyricSyncEngine {
       return this.cachedState;
     }
 
-    const time = rawTime + this.offsetSeconds;
+    // Small lookahead when actively playing so rapid Tamil vocal transitions feel on-beat
+    const lookahead = this.paused ? 0 : 0.05;
+    const time = rawTime + this.offsetSeconds + lookahead;
     if (time < lines[0].time) {
       this.cachedState = {
         lineIndex: -1,

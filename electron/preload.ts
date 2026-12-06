@@ -167,6 +167,26 @@ const electronAPI = {
     };
   },
   platform: process.platform,
+  startSyncHost: (opts: { code: string; name: string; isPrivate: boolean; permissionMode: string }) =>
+    ipcRenderer.invoke('sync:start-host', opts),
+  stopSyncHost: () => ipcRenderer.invoke('sync:stop-host'),
+  broadcastSyncEvent: (json: string) => ipcRenderer.invoke('sync:broadcast', json),
+  onSyncParticipantsUpdated: (cb: (participants: unknown[]) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, participants: unknown[]) => cb(participants);
+    ipcRenderer.on('sync:participants-updated', handler);
+    return () => ipcRenderer.removeListener('sync:participants-updated', handler);
+  },
+  onSyncRemoteEvent: (cb: (json: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, json: string) => cb(json);
+    ipcRenderer.on('sync:remote-event', handler);
+    return () => ipcRenderer.removeListener('sync:remote-event', handler);
+  },
+  getSyncRooms: () => ipcRenderer.invoke('sync:get-rooms'),
+  onSyncRoomsUpdated: (cb: (rooms: unknown[]) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, rooms: unknown[]) => cb(rooms);
+    ipcRenderer.on('sync:rooms-updated', handler);
+    return () => ipcRenderer.removeListener('sync:rooms-updated', handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

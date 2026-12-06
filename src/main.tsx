@@ -3,18 +3,19 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { MiniPlayerApp } from './components/windows/MiniPlayerApp';
 import { OverlayApp } from './components/windows/OverlayApp';
+import { initSessionPersistence } from '@/services/playback/sessionPersistence';
 import '@/styles/globals.css';
 
 const params = new URLSearchParams(window.location.search);
-
-// Wire listening history integration (only in main app window, not overlay/mini)
-if (!params.get('overlay') && !params.get('mini')) {
-  void import('@/services/history/listeningSessionIntegration');
-  void import('@/services/playback/sessionPersistence').then((m) => m.initSessionPersistence());
-  void import('@/stores/analyticsStore').then((m) => m.initGlobalAnalytics());
-}
 const isOverlay = params.get('overlay') === '1';
 const isMini = params.get('mini') === '1';
+
+// Wire lifecycle & listening history integration synchronously in main app window only
+if (!isOverlay && !isMini) {
+  initSessionPersistence();
+  void import('@/services/history/listeningSessionIntegration');
+  void import('@/stores/analyticsStore').then((m) => m.initGlobalAnalytics());
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

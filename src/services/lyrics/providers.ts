@@ -12,7 +12,12 @@ export interface LyricsProvider {
 const local: LyricsProvider = {
   id: 'local',
   async lookup(track) {
-    const cached = await getCachedLyrics(track.title, track.artist, track.album?.title);
+    const cached = await getCachedLyrics(
+      track.title,
+      track.artist,
+      track.album?.title,
+      track.duration
+    );
     if (cached?.provider === 'local-lrc') return cached;
     if (!track.isLocal || !track.filePath) return null;
     const lrc = await window.electronAPI?.readLyricsSidecar(track.filePath);

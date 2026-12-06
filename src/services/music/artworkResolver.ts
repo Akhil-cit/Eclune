@@ -114,3 +114,46 @@ export async function resolveArtwork(params: {
   inFlight.set(key, promise);
   return promise;
 }
+
+const MEDIA_SESSION_SIZES = [96, 128, 192, 256, 384, 512] as const;
+
+function inferArtworkMimeType(url: string): string {
+  const clean = url.split('?')[0].toLowerCase();
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  return 'image/png';
+}
+
+function resizeArtworkUrl(url: string, size: number): string {
+  if (/\d+x\d+bb\.(?:jpg|jpeg|png|webp)/i.test(url)) {
+    return url.replace(/\d+x\d+bb(?=\.(?:jpg|jpeg|png|webp))/i, `${size}x${size}bb`);
+  }
+  if (/(?:50|150|500)x(?:50|150|500)/i.test(url)) {
+    const target = size <= 192 ? '150x150' : '500x500';
+    return url.replace(/(?:50|150|500)x(?:50|150|500)/gi, target);
+  }
+  return url;
+}
+
+/**
+ * Generates multi-size MediaImage entries for navigator.mediaSession metadata
+ * across desktop SMTC, Android lock screens, and mobile browsers.
+ */
+export function buildMediaSessionArtwork(coverUrl?: string): MediaImage[] {
+  if (!coverUrl || !coverUrl.trim()) return [];
+  const type = inferArtworkMimeType(coverUrl);
+  const seen = new Set<string>();
+  const images: MediaImage[] = [];
+  for (const size of MEDIA_SESSION_SIZES) {
+    const src = resizeArtworkUrl(coverUrl, size);
+    const key = `${src}::${size}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    images.push({
+      src,
+      sizes: `${size}x${size}`,
+      type,
+    });
+  }
+  return images;
+}

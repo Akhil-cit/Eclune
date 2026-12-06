@@ -1,9 +1,13 @@
 import { create } from 'zustand';
 import { lookupLyrics } from '../services/lyrics/providers';
 import { lyricSyncEngine } from '../services/lyrics/sync';
+import { readListeningHistory, rankOnRepeatTracks } from '../services/history/listeningHistory';
+import { buildSmartMixQueue, getPlaylistRecommendations, summarizeMixContext } from '../services/music/recommendationService';
 import type { RepeatMode, ResolvedStream, SyncedLyrics, Track } from '../services/music/types';
 import { playbackEngine, type PlaybackStatus } from '../services/playback/engine';
 import { consumePendingRestoreTime } from '../services/playback/sessionPersistence';
+import { useLibraryStore } from './libraryStore';
+import { useRecommendationStore } from './recommendationStore';
 
 export interface PlayerState {
   currentTrack: Track | null;
@@ -44,7 +48,9 @@ export interface PlayerState {
   playNext: (track: Track | Track[]) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
   playQueueIndex: (index: number) => Promise<void>;
-  startSmartMix: (tracks: Track[]) => Promise<void>;
+  startSmartMix: (tracks: Track[], options?: { title?: string; seedTrackIds?: string[] }) => Promise<void>;
+  dismissSmartMix: () => void;
+  refreshSmartMix: () => Promise<void>;
   removeFromQueue: (index: number) => void;
   clearQueue: () => void;
   setLyrics: (lyrics: SyncedLyrics | null) => void;
@@ -97,6 +103,22 @@ function saveLyricsOffset(trackId: string, offsetMs: number): void {
   }
 }
 
+let syncTransportSender: ((msg: { type: string; [k: string]: unknown }) => void) | null = null;
+let suppressSyncBroadcast = false;
+
+export function registerSyncTransportSender(fn: (msg: { type: string; [k: string]: unknown }) => void) {
+  syncTransportSender = fn;
+}
+
+export function withSuppressedSyncBroadcast(fn: () => void) {
+  suppressSyncBroadcast = true;
+  try {
+    fn();
+  } finally {
+    suppressSyncBroadcast = false;
+  }
+}
+
 export const usePlayerStore = create<PlayerState>((set, get) => ({
   currentTrack: playbackEngine.getCurrentTrack(),
   playbackSource: null,
@@ -128,11 +150,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   pause: () => {
     playbackEngine.pause();
+    if (!suppressSyncBroadcast) {
+      syncTransportSender?.({
+        type: 'SYNC_PAUSE',
+        positionMs: Math.round(get().currentTime * 1000),
+        effectiveSessionTimeMs: Date.now(),
+        revision: Date.now(),
+      });
+    }
   },
 
   toggle: async () => {
     set({ error: null });
     const state = get();
+    const wasPlaying = state.isPlaying;
     const engineTrack = playbackEngine.getCurrentTrack();
     if (!state.isPlaying && state.currentTrack && engineTrack?.id !== state.currentTrack.id) {
       const targetTrack = state.currentTrack;
@@ -141,9 +172,53 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (restoreSec && restoreSec > 0) {
         playbackEngine.seekWhenReady(targetTrack.id, restoreSec);
       }
+      if (!suppressSyncBroadcast) {
+        syncTransportSender?.({
+          type: 'SYNC_PLAY',
+          track: {
+            id: targetTrack.id,
+            title: targetTrack.title,
+            artist: targetTrack.artist,
+            album: targetTrack.album?.title,
+            cover: targetTrack.cover,
+            duration: targetTrack.duration,
+            provider: targetTrack.provider,
+          },
+          positionMs: Math.round((restoreSec || 0) * 1000),
+          effectiveSessionTimeMs: Date.now(),
+          revision: Date.now(),
+        });
+      }
       return;
     }
     await playbackEngine.toggle();
+    if (!suppressSyncBroadcast && state.currentTrack) {
+      if (wasPlaying) {
+        syncTransportSender?.({
+          type: 'SYNC_PAUSE',
+          positionMs: Math.round(get().currentTime * 1000),
+          effectiveSessionTimeMs: Date.now(),
+          revision: Date.now(),
+        });
+      } else {
+        const t = state.currentTrack;
+        syncTransportSender?.({
+          type: 'SYNC_PLAY',
+          track: {
+            id: t.id,
+            title: t.title,
+            artist: t.artist,
+            album: t.album?.title,
+            cover: t.cover,
+            duration: t.duration,
+            provider: t.provider,
+          },
+          positionMs: Math.round(get().currentTime * 1000),
+          effectiveSessionTimeMs: Date.now(),
+          revision: Date.now(),
+        });
+      }
+    }
   },
 
   retry: async () => {
@@ -161,6 +236,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   seek: (time: number) => {
     playbackEngine.seekTo(time);
+    if (!suppressSyncBroadcast) {
+      syncTransportSender?.({
+        type: 'SYNC_SEEK',
+        positionMs: Math.round(time * 1000),
+        effectiveSessionTimeMs: Date.now(),
+        revision: Date.now(),
+      });
+    }
     const syncState = lyricSyncEngine.seek(time);
     set({
       currentTime: time,
@@ -204,47 +287,68 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     await playbackEngine.playQueueIndex(index);
   },
 
-  startSmartMix: async (tracks: Track[]) => {
-    const playable = tracks.filter((t) => t.availability !== 'metadata');
-    if (playable.length === 0) return;
+  startSmartMix: async (tracks: Track[], options?: { title?: string; contextLabel?: string; seedTrackIds?: string[] }) => {
+    const mixed = buildSmartMixQueue(tracks, 2);
+    if (mixed.length === 0) return;
 
-    // Group by primary artist and interleave so same artist doesn't repeat back-to-back
-    const byArtist = new Map<string, Track[]>();
-    for (const t of playable) {
-      const key = (t.artist || 'unknown').toLowerCase().trim();
-      const bucket = byArtist.get(key) ?? [];
-      bucket.push(t);
-      byArtist.set(key, bucket);
-    }
-    const buckets = Array.from(byArtist.values()).map((arr) => {
-      const copy = [...arr];
-      for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-      }
-      return copy;
-    });
-    for (let i = buckets.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [buckets[i], buckets[j]] = [buckets[j], buckets[i]];
-    }
-
-    const mixed: Track[] = [];
-    let added = true;
-    while (added) {
-      added = false;
-      for (const bucket of buckets) {
-        const item = bucket.shift();
-        if (item) {
-          mixed.push(item);
-          added = true;
-        }
-      }
-    }
-
+    const summary = summarizeMixContext(mixed, options?.title);
     set({ error: null });
     playbackEngine.setQueue(mixed, 0);
+    useRecommendationStore.getState().activateSmartMix(mixed, {
+      title: options?.title ?? summary.title,
+      contextLabel: options?.contextLabel ?? summary.contextLabel,
+      seedTrackIds: options?.seedTrackIds,
+    });
     await playbackEngine.play(mixed[0]);
+  },
+
+  dismissSmartMix: () => {
+    const activeMix = useRecommendationStore.getState().smartMix;
+    useRecommendationStore.getState().dismissSmartMix();
+    if (!activeMix) return;
+
+    const mixIds = new Set(activeMix.tracks.map((t) => t.id));
+    const { queue, queueIndex, isPlaying, currentTrack } = get();
+    const queueIsSmartMix = queue.length > 0 && queue.some((t) => mixIds.has(t.id));
+    if (!queueIsSmartMix) return;
+
+    if (!isPlaying && (!currentTrack || mixIds.has(currentTrack.id))) {
+      get().clearQueue();
+      return;
+    }
+
+    if (queueIndex >= 0 && queueIndex < queue.length) {
+      const kept = queue.slice(0, queueIndex + 1);
+      playbackEngine.setQueue(kept, queueIndex);
+    }
+  },
+
+  refreshSmartMix: async () => {
+    const history = await readListeningHistory().catch(() => ({
+      records: {},
+      onRepeatIds: [],
+      onRepeatUpdatedAt: 0,
+    }));
+    const onRepeatSeeds = rankOnRepeatTracks(history.records, Date.now(), 10);
+    const lib = useLibraryStore.getState();
+    const fallbackSeeds = [...lib.recentlyPlayed, ...lib.favorites].filter(
+      (t) => t.availability !== 'metadata'
+    );
+
+    const seedMap = new Map<string, Track>();
+    for (const t of [...onRepeatSeeds, ...fallbackSeeds]) {
+      if (!seedMap.has(t.id)) seedMap.set(t.id, t);
+      if (seedMap.size >= 12) break;
+    }
+    const seeds = Array.from(seedMap.values());
+    if (seeds.length === 0) return;
+
+    const recs = await getPlaylistRecommendations(seeds, 20).catch(() => []);
+    const pool = [...seeds, ...recs];
+    await get().startSmartMix(pool, {
+      title: 'Fresh Smart Mix',
+      seedTrackIds: seeds.slice(0, 5).map((t) => t.id),
+    });
   },
 
   removeFromQueue: (index: number) => {
@@ -252,6 +356,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   clearQueue: () => {
+    useRecommendationStore.getState().dismissSmartMix();
     playbackEngine.clearQueue();
     lyricSyncEngine.setLyrics(null);
     set({

@@ -1,15 +1,15 @@
 {
-  "name": "nocturne",
+  "name": "eclune",
   "version": "0.2.0",
-  "description": "Immersive desktop music player & visualization engine",
+  "description": "Eclune — Sound beyond the ordinary.",
   "main": "dist-electron/main.js",
-  "author": "Nocturne Contributors",
+  "author": "Eclune Contributors",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Akhil-cit/Nocturne.git"
+    "url": "https://github.com/Akhil-cit/Eclune.git"
   },
-  "homepage": "https://github.com/Akhil-cit/Nocturne",
+  "homepage": "https://github.com/Akhil-cit/Eclune",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && electron-builder",

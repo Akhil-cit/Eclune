@@ -190,7 +190,7 @@ export function PlaylistDetailPage() {
     if (id === 'liked') {
       return {
         title: 'Liked Songs',
-        description: 'All tracks you have favorited in Nocturne.',
+        description: 'All tracks you have favorited in Eclune.',
         badge: 'Favorites',
         cover: favorites.find((t) => t.cover)?.cover,
         tracks: favorites,
@@ -556,7 +556,16 @@ export function PlaylistDetailPage() {
             <Shuffle className="w-4 h-4" />
             Shuffle Play
           </Button>
-          <Button variant="secondary" disabled={playableTracks.length === 0} onClick={() => void startSmartMix(playableTracks)}>
+          <Button
+            variant="secondary"
+            disabled={playableTracks.length === 0}
+            onClick={() =>
+              void startSmartMix(playableTracks, {
+                title: `${meta.title} Mix`,
+                seedTrackIds: playableTracks.slice(0, 5).map((t) => t.id),
+              })
+            }
+          >
             <Sparkles className="w-4 h-4" />
             Smart Mix
           </Button>

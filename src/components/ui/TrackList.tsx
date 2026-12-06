@@ -185,7 +185,8 @@ export function TrackList({
                         onDoubleClick={(event) => event.stopPropagation()}
                         onClick={async (event) => {
                           event.stopPropagation();
-                          const opened = await window.electronAPI.openAppleSong(appleId, track.catalogUrl).catch(() => false);
+                          const opener = window.electronAPI?.openAppleSong;
+                          const opened = opener ? await opener(appleId, track.catalogUrl).catch(() => false) : false;
                           setExternalError(opened ? '' : 'Apple Music could not be opened in your browser.');
                         }}
                         className="shrink-0 text-[11px] text-white/60 underline hover:text-white"

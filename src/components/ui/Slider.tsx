@@ -38,16 +38,22 @@ export function Slider({
     onChange(parseFloat(e.target.value));
   };
 
+  const finishDrag = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    onChangeEnd?.();
+  };
+
   return (
     <div
-      className={`relative flex items-center h-4 select-none group ${disabled ? 'opacity-40 pointer-events-none' : ''} ${className}`}
+      className={`relative flex items-center h-9 md:h-4 select-none group ${disabled ? 'opacity-40 pointer-events-none' : ''} ${className}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Track background */}
       <div
-        className={`relative w-full h-1 rounded-full bg-white/15 overflow-hidden transition-all duration-150 ${
-          isHovered || isDragging ? 'h-1.5 bg-white/20' : ''
+        className={`relative w-full h-1.5 md:h-1 rounded-full bg-white/15 overflow-hidden transition-all duration-150 ${
+          isHovered || isDragging ? 'h-2 md:h-1.5 bg-white/20' : ''
         } ${trackClassName}`}
       >
         {/* Progress fill */}
@@ -59,7 +65,7 @@ export function Slider({
 
       {/* Custom thumb */}
       <div
-        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3 w-3 rounded-full bg-white shadow-md shadow-black/50 transition-all duration-150 ${
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-4 w-4 md:h-3 md:w-3 rounded-full bg-white shadow-md shadow-black/50 transition-all duration-150 ${
           isHovered || isDragging ? 'scale-100 opacity-100' : 'scale-0 opacity-0'
         }`}
         style={{ left: `${percent}%` }}
@@ -79,12 +85,11 @@ export function Slider({
           setIsDragging(true);
           onChangeStart?.();
         }}
-        onPointerUp={() => {
-          setIsDragging(false);
-          onChangeEnd?.();
-        }}
-        onBlur={() => setIsDragging(false)}
-        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onTouchEnd={finishDrag}
+        onBlur={finishDrag}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0 touch-none"
       />
     </div>
   );

@@ -127,7 +127,8 @@ export function SearchPage() {
   ]), [searchQuery, recent, favorites, localTracks]);
 
   async function searchOfficial(service: 'jiosaavn' | 'youtube') {
-    const opened = await window.electronAPI.searchOfficialPlayer(service, searchQuery.trim()).catch(() => false);
+    const opener = window.electronAPI?.searchOfficialPlayer;
+    const opened = opener ? await opener(service, searchQuery.trim()).catch(() => false) : false;
     if (!opened) setError('The official player could not be opened in your browser.');
   }
 
@@ -146,7 +147,7 @@ export function SearchPage() {
 
     if (!targets.length) {
       setSearchResults(null);
-      setError('Enable a discovery source in Settings to search in Nocturne.');
+      setError('Enable a discovery source in Settings to search in Eclune.');
       setIsSearching(false);
       return;
     }

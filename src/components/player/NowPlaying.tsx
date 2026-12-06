@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -34,6 +34,8 @@ import { useStudioStore } from '@/stores/studioStore';
 import { useTranslationStore } from '@/stores/translationStore';
 import { useUIStore, type VisualizationMode } from '@/stores/uiStore';
 import SpotifyLyrics from '@/components/player/SpotifyLyrics';
+import LyricsSyncControl from '@/components/player/LyricsSyncControl';
+import { isElectron, openExternalSafe } from '@/utils/platform';
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -61,6 +63,8 @@ export function NowPlaying() {
   const containerRef = useRef<HTMLDivElement>(null);
   const lyricsScrollRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLDivElement>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const electronEnv = isElectron();
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const source = usePlayerStore((s) => s.playbackSource);
@@ -74,7 +78,6 @@ export function NowPlaying() {
   const repeatMode = usePlayerStore((s) => s.repeatMode);
   const lyrics = usePlayerStore((s) => s.lyrics);
   const currentLyricLine = usePlayerStore((s) => s.currentLyricLine);
-  const lyricsOffsetMs = usePlayerStore((s) => s.lyricsOffsetMs);
   const lyricsLoading = usePlayerStore((s) => s.lyricsLoading);
 
   const toggle = usePlayerStore((s) => s.toggle);
@@ -85,7 +88,6 @@ export function NowPlaying() {
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const toggleRepeat = usePlayerStore((s) => s.toggleRepeat);
   const setLyrics = usePlayerStore((s) => s.setLyrics);
-  const setLyricsOffset = usePlayerStore((s) => s.setLyricsOffset);
 
   const visualizationMode = useUIStore((s) => s.visualizationMode);
   const setVisualizationMode = useUIStore((s) => s.setVisualizationMode);
@@ -163,10 +165,12 @@ export function NowPlaying() {
     const nextImmersive = !immersiveMode;
     setImmersiveMode(nextImmersive);
     try {
-      const api = window.electronAPI as
-        | (typeof window.electronAPI & { setFullscreen?: (flag: boolean) => Promise<void> })
-        | undefined;
-      await api?.setFullscreen?.(nextImmersive);
+      if (electronEnv) {
+        const api = window.electronAPI as
+          | (typeof window.electronAPI & { setFullscreen?: (flag: boolean) => Promise<void> })
+          | undefined;
+        await api?.setFullscreen?.(nextImmersive);
+      }
       if (nextImmersive && !document.fullscreenElement && containerRef.current) {
         await containerRef.current.requestFullscreen();
       } else if (!nextImmersive && document.fullscreenElement) {
@@ -174,6 +178,34 @@ export function NowPlaying() {
       }
     } catch {
       // Fullscreen API may be restricted in some environments; immersiveMode still toggles
+    }
+  };
+
+  const handleArtworkTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    const t = e.touches[0];
+    if (!t) return;
+    swipeStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleArtworkTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    const t = e.changedTouches[0];
+    if (!start || !t) return;
+
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) void next();
+      else void prev();
+      return;
+    }
+
+    if (dy > 64 && Math.abs(dy) > Math.abs(dx)) {
+      navigate(-1);
+    } else if (dy < -64 && Math.abs(dy) > Math.abs(dx)) {
+      void handleFullscreenToggle();
     }
   };
 
@@ -205,12 +237,12 @@ export function NowPlaying() {
       )}
 
       {/* Top Controls Bar */}
-      <div className="relative z-10 flex items-center justify-between px-6 py-4">
+      <div className="relative z-10 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4">
         <button
           type="button"
           onClick={() => navigate(-1)}
           aria-label="Go back"
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-xs text-white/80 hover:text-white transition-colors cursor-pointer backdrop-blur-md"
+          className="min-h-[44px] md:min-h-0 flex items-center gap-2 px-3.5 py-2 md:px-3 md:py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-xs text-white/80 hover:text-white transition-colors cursor-pointer backdrop-blur-md"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back
@@ -241,23 +273,24 @@ export function NowPlaying() {
             ))}
           </div>
 
-          {/* Enter Immersive Visualization Mode */}
-          {/* Mini Player Toggle */}
-          <button
-            type="button"
-            onClick={() => void window.electronAPI?.toggleMiniPlayer?.()}
-            aria-label="Toggle Mini Player"
-            title="Toggle Mini Player"
-            className="p-2 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/12 text-white/85 hover:text-white transition-colors cursor-pointer backdrop-blur-md"
-          >
-            <PictureInPicture2 className="w-4 h-4" />
-          </button>
+          {/* Mini Player Toggle (Electron only) */}
+          {electronEnv && (
+            <button
+              type="button"
+              onClick={() => void window.electronAPI?.toggleMiniPlayer?.()}
+              aria-label="Toggle Mini Player"
+              title="Toggle Mini Player"
+              className="p-2 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/12 text-white/85 hover:text-white transition-colors cursor-pointer backdrop-blur-md"
+            >
+              <PictureInPicture2 className="w-4 h-4" />
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => void handleFullscreenToggle()}
             aria-label={immersiveMode ? 'Exit immersive mode' : 'Enter immersive mode'}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/12 text-xs font-medium text-white/85 hover:text-white transition-colors cursor-pointer backdrop-blur-md"
+            className="min-h-[44px] md:min-h-0 flex items-center gap-1.5 px-3.5 py-2 md:px-3 md:py-2 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/12 text-xs font-medium text-white/85 hover:text-white transition-colors cursor-pointer backdrop-blur-md"
           >
             {immersiveMode ? (
               <Minimize2 className="w-3.5 h-3.5" />
@@ -278,7 +311,11 @@ export function NowPlaying() {
           transition={{ duration: 0.25 }}
           className="flex flex-col items-center text-center w-full max-w-[380px]"
         >
-          <div className="w-[clamp(220px,24vw,380px)] h-[clamp(220px,24vw,380px)] rounded-2xl bg-white/[0.04] border border-white/12 shadow-2xl shadow-black/80 overflow-hidden flex items-center justify-center mb-5">
+          <div
+            onTouchStart={handleArtworkTouchStart}
+            onTouchEnd={handleArtworkTouchEnd}
+            className="w-[clamp(220px,56vw,380px)] lg:w-[clamp(220px,24vw,380px)] h-[clamp(220px,56vw,380px)] lg:h-[clamp(220px,24vw,380px)] rounded-2xl bg-white/[0.04] border border-white/12 shadow-2xl shadow-black/80 overflow-hidden flex items-center justify-center mb-5 touch-pan-y"
+          >
             {currentTrack ? (
               <ArtworkImage
                 key={currentTrack.id}
@@ -307,7 +344,7 @@ export function NowPlaying() {
                   onClick={() => toggleFavorite(currentTrack)}
                   title={favorites.some((f) => f.id === currentTrack.id) ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
                   aria-label="Like track"
-                  className="p-1.5 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                 >
                   <Heart className={`w-4 h-4 ${favorites.some((f) => f.id === currentTrack.id) ? 'fill-emerald-400 text-emerald-400' : ''}`} />
                 </button>
@@ -317,7 +354,7 @@ export function NowPlaying() {
                   onClick={(e) => setMenuPos({ x: e.clientX, y: e.clientY })}
                   title="Track options"
                   aria-label="Track options"
-                  className="p-1.5 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                 >
                   <MoreHorizontal className="w-4 h-4" />
                 </button>
@@ -382,13 +419,13 @@ export function NowPlaying() {
           {credit && (
             <p className="mt-1 text-xs text-white/65">
               {credit.artist}{' / '}
-              <button onClick={() => void window.electronAPI?.openExternal(credit.licenseUrl)} className="underline">{credit.license}</button>
+              <button type="button" onClick={() => void openExternalSafe(credit.licenseUrl)} className="underline">{credit.license}</button>
               {' / '}
-              <button onClick={() => void window.electronAPI?.openExternal(credit.pageUrl)} className="underline">Source</button>
+              <button type="button" onClick={() => void openExternalSafe(credit.pageUrl)} className="underline">Source</button>
             </p>
           )}
           {currentTrack?.catalogUrl && (
-            <button onClick={() => void window.electronAPI?.openExternal(currentTrack.catalogUrl!)} className="mt-1 text-xs text-white/65 underline">
+            <button type="button" onClick={() => void openExternalSafe(currentTrack.catalogUrl!)} className="mt-1 text-xs text-white/65 underline">
               View on Apple Music
             </button>
           )}
@@ -419,12 +456,12 @@ export function NowPlaying() {
           </div>
 
           {/* Playback Controls */}
-          <div className="flex items-center justify-center gap-5 mt-4">
+          <div className="flex items-center justify-center gap-3 sm:gap-5 mt-4">
             <button
               type="button"
               onClick={toggleShuffle}
               aria-label="Toggle shuffle"
-              className={`p-2 rounded-full transition-colors cursor-pointer ${
+              className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-2 rounded-full transition-colors cursor-pointer ${
                 shuffleActive
                   ? 'text-white bg-white/12'
                   : 'text-white/45 hover:text-white'
@@ -438,7 +475,7 @@ export function NowPlaying() {
               onClick={() => void prev()}
               disabled={!currentTrack}
               aria-label="Previous track"
-              className="p-2 rounded-full text-white/80 hover:text-white disabled:opacity-30 transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-2 rounded-full text-white/80 hover:text-white disabled:opacity-30 transition-colors cursor-pointer"
             >
               <SkipBack className="w-5 h-5 fill-current" />
             </button>
@@ -448,7 +485,7 @@ export function NowPlaying() {
               onClick={() => void toggle()}
               disabled={!currentTrack}
               aria-label={isPlaying ? 'Pause' : 'Play'}
-              className="w-12 h-12 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center hover:scale-105 active:scale-95 disabled:opacity-40 transition-transform cursor-pointer shadow-lg shadow-white/15"
+              className="w-13 h-13 md:w-12 md:h-12 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center hover:scale-105 active:scale-95 disabled:opacity-40 transition-transform cursor-pointer shadow-lg shadow-white/15"
             >
               {isPlaying ? (
                 <Pause className="w-5 h-5 fill-current" />
@@ -462,7 +499,7 @@ export function NowPlaying() {
               onClick={() => void next()}
               disabled={!currentTrack}
               aria-label="Next track"
-              className="p-2 rounded-full text-white/80 hover:text-white disabled:opacity-30 transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-2 rounded-full text-white/80 hover:text-white disabled:opacity-30 transition-colors cursor-pointer"
             >
               <SkipForward className="w-5 h-5 fill-current" />
             </button>
@@ -471,7 +508,7 @@ export function NowPlaying() {
               type="button"
               onClick={toggleRepeat}
               aria-label={`Repeat mode: ${repeatMode}`}
-              className={`p-2 rounded-full transition-colors cursor-pointer ${
+              className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-2 rounded-full transition-colors cursor-pointer ${
                 repeatMode !== 'off'
                   ? 'text-white bg-white/12'
                   : 'text-white/45 hover:text-white'
@@ -617,12 +654,18 @@ export function NowPlaying() {
               {lyrics && (
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                    lyrics.hasWordLevel
-                      ? 'bg-emerald-500/15 border-emerald-400/25 text-emerald-200'
-                      : 'bg-white/[0.06] border-white/10 text-white/55'
+                    lyrics.isSynced === false
+                      ? 'bg-amber-500/15 border-amber-400/25 text-amber-200'
+                      : lyrics.hasWordLevel
+                        ? 'bg-emerald-500/15 border-emerald-400/25 text-emerald-200'
+                        : 'bg-white/[0.06] border-white/10 text-white/55'
                   }`}
                 >
-                  {lyrics.hasWordLevel ? 'Word-Synced' : 'Estimated Word Timing'}
+                  {lyrics.isSynced === false
+                    ? 'Plain Lyrics (Duration Mismatch)'
+                    : lyrics.hasWordLevel
+                      ? 'Word-Synced'
+                      : 'Estimated Word Timing'}
                 </span>
               )}
             </div>
@@ -669,41 +712,10 @@ export function NowPlaying() {
             </div>
           </div>
 
-          {/* Per-Track Lyrics Timing Offset */}
-          {currentTrack && (
-            <div className="flex items-center justify-between gap-2 pb-3 mb-2 border-b border-white/[0.06] shrink-0 text-[11px] text-white/55">
-              <span>
-                Offset:{' '}
-                <strong className="text-white/85 tabular-nums">
-                  {lyricsOffsetMs >= 0 ? '+' : ''}
-                  {(lyricsOffsetMs / 1000).toFixed(1)}s
-                </strong>
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setLyricsOffset(lyricsOffsetMs - 100)}
-                  className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/12 text-white/75 cursor-pointer"
-                >
-                  -0.1s
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLyricsOffset(lyricsOffsetMs + 100)}
-                  className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/12 text-white/75 cursor-pointer"
-                >
-                  +0.1s
-                </button>
-                {lyricsOffsetMs !== 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setLyricsOffset(0)}
-                    className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/12 text-white/60 hover:text-white cursor-pointer"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
+          {/* Per-Track Lyrics Timing Offset (-5.0s to +5.0s) */}
+          {currentTrack && lyrics && lyrics.isSynced !== false && (
+            <div className="pb-3 mb-2 border-b border-white/[0.06] shrink-0">
+              <LyricsSyncControl />
             </div>
           )}
 
@@ -877,8 +889,9 @@ export function NowPlaying() {
               style={{ fontFamily, wordBreak: 'break-word' }}
             >
               {lyrics.lines.map((line, idx) => {
-                const isActive = idx === currentLyricLine;
-                const isPast = idx < currentLyricLine;
+                const isSynced = lyrics.isSynced !== false;
+                const isActive = isSynced && idx === currentLyricLine;
+                const isPast = isSynced && idx < currentLyricLine;
                 const translatedText = translations[idx];
                 const subSizeClass =
                   translationFontSize === 'sm'
@@ -891,13 +904,17 @@ export function NowPlaying() {
                   <div
                     key={`${line.time}-${idx}`}
                     ref={isActive ? activeLineRef : undefined}
-                    onClick={() => seek(line.time)}
-                    className={`leading-[1.55] transition-all duration-300 cursor-pointer py-0.5 ${
-                      isActive
-                        ? 'text-white font-semibold'
-                        : isPast
-                          ? 'text-white/45 hover:text-white/70'
-                          : 'text-white/65 hover:text-white/85'
+                    onClick={() => {
+                      if (isSynced) seek(line.time);
+                    }}
+                    className={`leading-[1.55] transition-all duration-300 py-0.5 ${
+                      !isSynced
+                        ? 'text-white/85'
+                        : isActive
+                          ? 'text-white font-semibold cursor-pointer'
+                          : isPast
+                            ? 'text-white/45 hover:text-white/70 cursor-pointer'
+                            : 'text-white/65 hover:text-white/85 cursor-pointer'
                     }`}
                   >
                     {translationMode !== 'english' && (

@@ -72,7 +72,7 @@ export function SettingsPage() {
   const handleCheckUpdates = async () => {
     setCheckingUpdate(true);
     try {
-      const res = await fetch('https://api.github.com/repos/Akhil-cit/Nocturne/releases/latest');
+      const res = await fetch('https://api.github.com/repos/Akhil-cit/Eclune/releases/latest');
       if (!res.ok) {
         setUpdateStatus('No published releases found yet.');
         return;
@@ -443,7 +443,7 @@ export function SettingsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => void window.electronAPI?.openExternal('https://github.com/Akhil-cit/Nocturne/releases')}
+                onClick={() => void window.electronAPI?.openExternal('https://github.com/Akhil-cit/Eclune/releases')}
                 className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/12 text-xs text-white/75 cursor-pointer"
               >
                 GitHub Releases
@@ -657,7 +657,7 @@ export function SettingsPage() {
             Windows 10/11 desktop embedding requires attaching a native HWND behind{' '}
             <code className="text-white/75">Progman</code> / <code className="text-white/75">WorkerW</code>{' '}
             via Win32 calls, which can be fragile across Windows shell updates and Explorer restarts.
-            To preserve system stability without native DLL injection, Nocturne provides a safe{' '}
+            To preserve system stability without native DLL injection, Eclune provides a safe{' '}
             <strong className="text-white/80">Transparent Desktop Overlay</strong> and{' '}
             <strong className="text-white/80">Immersive Fullscreen Mode</strong> instead.
           </p>
@@ -671,7 +671,7 @@ export function SettingsPage() {
           About
         </div>
         <div className="text-xs text-white/55 space-y-1.5 leading-relaxed">
-          <p className="text-sm text-white/85 font-medium">Nocturne v0.1.0</p>
+          <p className="text-sm text-white/85 font-medium">Eclune v0.2.0</p>
           <p>
             Immersive desktop music player &amp; constellation lyrics visualization engine.
           </p>

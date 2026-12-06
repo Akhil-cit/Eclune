@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Eye,
@@ -20,6 +20,7 @@ import { extractPaletteFromCover } from '@/services/lighting/colorExtractor';
 import { useLightingStore } from '@/stores/lightingStore';
 import { usePlayerStore } from '@/stores/playerStore';
 import { useUIStore } from '@/stores/uiStore';
+import { isElectron } from '@/utils/platform';
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -100,6 +101,7 @@ export function ImmersiveView() {
   const [accentColor, setAccentColor] = useState('#a5b4fc');
 
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // Extract dynamic accent color from album art
   useEffect(() => {
@@ -147,12 +149,14 @@ export function ImmersiveView() {
     resetIdle();
     window.addEventListener('mousemove', resetIdle);
     window.addEventListener('mousedown', resetIdle);
+    window.addEventListener('touchstart', resetIdle, { passive: true });
     window.addEventListener('keydown', resetIdle);
 
     return () => {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       window.removeEventListener('mousemove', resetIdle);
       window.removeEventListener('mousedown', resetIdle);
+      window.removeEventListener('touchstart', resetIdle);
       window.removeEventListener('keydown', resetIdle);
     };
   }, [popoverOpen]);
@@ -160,10 +164,12 @@ export function ImmersiveView() {
   const handleExitImmersive = async () => {
     setImmersiveMode(false);
     try {
-      const api = window.electronAPI as
-        | (typeof window.electronAPI & { setFullscreen?: (flag: boolean) => Promise<void> })
-        | undefined;
-      await api?.setFullscreen?.(false);
+      if (isElectron()) {
+        const api = window.electronAPI as
+          | (typeof window.electronAPI & { setFullscreen?: (flag: boolean) => Promise<void> })
+          | undefined;
+        await api?.setFullscreen?.(false);
+      }
       if (document.fullscreenElement) {
         await document.exitFullscreen();
       }
@@ -172,12 +178,35 @@ export function ImmersiveView() {
     }
   };
 
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    const t = e.touches[0];
+    if (!t) return;
+    swipeStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    const t = e.changedTouches[0];
+    if (!start || !t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (dy > 72 && Math.abs(dy) > Math.abs(dx)) {
+      void handleExitImmersive();
+    } else if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) void next();
+      else void prev();
+    }
+  };
+
   const displayedTime = isSeeking ? seekPreview : currentTime;
   const effectiveDuration = duration > 0 ? duration : currentTrack?.duration ?? 0;
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-[#04050a] text-white overflow-hidden select-none ${
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className={`fixed inset-0 z-50 bg-[#04050a] text-white overflow-hidden select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${
         hudVisible ? 'cursor-default' : 'cursor-none'
       }`}
     >
@@ -230,7 +259,7 @@ export function ImmersiveView() {
                 onClick={() => setPopoverOpen((v) => !v)}
                 aria-label="Customize HUD elements"
                 title="Customize HUD"
-                className={`p-2.5 rounded-xl border backdrop-blur-xl transition-colors cursor-pointer ${
+                className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-2.5 rounded-xl border backdrop-blur-xl transition-colors cursor-pointer ${
                   popoverOpen
                     ? 'bg-white/15 border-white/25 text-white'
                     : 'bg-white/[0.06] border-white/10 text-white/70 hover:text-white hover:bg-white/12'
@@ -244,7 +273,7 @@ export function ImmersiveView() {
                 onClick={() => void handleExitImmersive()}
                 aria-label="Exit immersive mode"
                 title="Exit immersive mode (Esc)"
-                className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-xs text-white/75 hover:text-white backdrop-blur-xl transition-colors cursor-pointer"
+                className="min-h-[44px] md:min-h-0 flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/10 text-xs text-white/75 hover:text-white backdrop-blur-xl transition-colors cursor-pointer"
               >
                 <Minimize2 className="w-4 h-4" />
                 <span>Exit</span>
@@ -325,7 +354,7 @@ export function ImmersiveView() {
                   {currentTrack?.title ?? 'No track playing'}
                 </p>
                 <p className="text-sm text-white/55 truncate">
-                  {currentTrack?.artist ?? 'Nocturne'}
+                  {currentTrack?.artist ?? 'Eclune'}
                 </p>
               </div>
             )}
@@ -369,12 +398,12 @@ export function ImmersiveView() {
                 </span>
               </div>
 
-              <div className="flex items-center justify-center gap-5">
+              <div className="flex items-center justify-center gap-3 sm:gap-5">
                 <button
                   type="button"
                   onClick={toggleShuffle}
                   aria-label="Toggle shuffle"
-                  className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                  className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 rounded-full transition-colors cursor-pointer ${
                     shuffleActive
                       ? 'text-white bg-white/12'
                       : 'text-white/45 hover:text-white'
@@ -388,7 +417,7 @@ export function ImmersiveView() {
                   onClick={() => void prev()}
                   disabled={!currentTrack}
                   aria-label="Previous track"
-                  className="p-1.5 rounded-full text-white/80 hover:text-white disabled:opacity-30 transition-colors cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 rounded-full text-white/80 hover:text-white disabled:opacity-30 transition-colors cursor-pointer"
                 >
                   <SkipBack className="w-4 h-4 fill-current" />
                 </button>
@@ -398,7 +427,7 @@ export function ImmersiveView() {
                   onClick={() => void toggle()}
                   disabled={!currentTrack}
                   aria-label={isPlaying ? 'Pause' : 'Play'}
-                  className="w-10 h-10 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center hover:scale-105 active:scale-95 disabled:opacity-40 transition-transform cursor-pointer"
+                  className="w-11 h-11 md:w-10 md:h-10 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center hover:scale-105 active:scale-95 disabled:opacity-40 transition-transform cursor-pointer"
                 >
                   {isPlaying ? (
                     <Pause className="w-4 h-4 fill-current" />
@@ -412,7 +441,7 @@ export function ImmersiveView() {
                   onClick={() => void next()}
                   disabled={!currentTrack}
                   aria-label="Next track"
-                  className="p-1.5 rounded-full text-white/80 hover:text-white disabled:opacity-30 transition-colors cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 rounded-full text-white/80 hover:text-white disabled:opacity-30 transition-colors cursor-pointer"
                 >
                   <SkipForward className="w-4 h-4 fill-current" />
                 </button>
@@ -421,7 +450,7 @@ export function ImmersiveView() {
                   type="button"
                   onClick={toggleRepeat}
                   aria-label={`Repeat mode: ${repeatMode}`}
-                  className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                  className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 rounded-full transition-colors cursor-pointer ${
                     repeatMode !== 'off'
                       ? 'text-white bg-white/12'
                       : 'text-white/45 hover:text-white'

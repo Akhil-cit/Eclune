@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { SlidersHorizontal } from 'lucide-react';
 import { usePlayerStore } from '@/stores/playerStore';
 import { useTranslationStore } from '@/stores/translationStore';
 import { useStudioStore } from '@/stores/studioStore';
 import { extractPaletteFromCover } from '@/services/lighting/colorExtractor';
+import LyricsSyncControl from './LyricsSyncControl';
 
 const FALLBACK_BG = '#121318';
 
@@ -29,11 +31,13 @@ export function SpotifyLyrics() {
   const containerRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLDivElement>(null);
   const [userScrolled, setUserScrolled] = useState(false);
+  const [showOffsetBar, setShowOffsetBar] = useState(false);
   const [bgColor, setBgColor] = useState<string>(FALLBACK_BG);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const lyrics = usePlayerStore((s) => s.lyrics);
   const currentLyricLine = usePlayerStore((s) => s.currentLyricLine);
+  const lyricsOffsetMs = usePlayerStore((s) => s.lyricsOffsetMs);
   const seek = usePlayerStore((s) => s.seek);
   const fontFamily = useStudioStore((s) => s.fontFamily);
 
@@ -142,12 +146,13 @@ export function SpotifyLyrics() {
           style={{ fontFamily, paddingTop: '36vh', paddingBottom: '45vh' }}
         >
           {lyrics.lines.map((line, idx) => {
-            const isActive = idx === currentLyricLine;
-            const isPast = idx < currentLyricLine;
+            const isSynced = lyrics.isSynced !== false;
+            const isActive = isSynced && idx === currentLyricLine;
+            const isPast = isSynced && idx < currentLyricLine;
             const translatedText = translations[idx];
 
-            // Readable contrast: active=1, upcoming=0.62, past=0.38
-            const opacity = isActive ? 1 : isPast ? 0.38 : 0.62;
+            // Readable contrast: active=1, upcoming=0.62, past=0.38 (plain lyrics stay readable at 0.85)
+            const opacity = !isSynced ? 0.88 : isActive ? 1 : isPast ? 0.38 : 0.62;
 
             return (
               <div
@@ -156,10 +161,13 @@ export function SpotifyLyrics() {
                 data-lyric-index={idx}
                 data-active={isActive ? 'true' : 'false'}
                 onClick={() => {
+                  if (!isSynced) return;
                   seek(line.time);
                   setUserScrolled(false);
                 }}
-                className="w-full py-3.5 md:py-4 cursor-pointer select-none transition-all duration-300 hover:opacity-90"
+                className={`w-full py-3.5 md:py-4 select-none transition-all duration-300 ${
+                  isSynced ? 'cursor-pointer hover:opacity-90' : ''
+                }`}
                 style={{
                   opacity,
                   color: '#ffffff',
@@ -204,6 +212,33 @@ export function SpotifyLyrics() {
         className="pointer-events-none absolute bottom-0 left-0 right-0 h-28 z-10 transition-colors duration-1000"
         style={{ background: `linear-gradient(to top, ${bgColor}, transparent)` }}
       />
+
+      {/* Compact Timing Offset / Unsynced Indicator inside Spotify Lyrics */}
+      {lyrics.isSynced === false ? (
+        <div className="absolute top-3 right-4 z-20 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-[11px] font-medium text-amber-200">
+          Plain Lyrics · Unsynced
+        </div>
+      ) : (
+        <div className="absolute bottom-3 right-4 z-20 flex flex-col items-end gap-2">
+          {showOffsetBar && (
+            <div className="p-2.5 rounded-2xl bg-black/75 backdrop-blur-xl border border-white/15 shadow-2xl max-w-[320px]">
+              <LyricsSyncControl />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowOffsetBar((v) => !v)}
+            aria-label="Adjust lyric sync offset"
+            className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-xl border border-white/15 text-xs md:text-[11px] text-white/85 cursor-pointer transition-colors"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>
+              Sync {lyricsOffsetMs >= 0 ? '+' : ''}
+              {(lyricsOffsetMs / 1000).toFixed(1)}s
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Return to current lyrics button */}
       <AnimatePresence>

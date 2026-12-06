@@ -1,3 +1,4 @@
+import { broadcastSyncFromHost, getDiscoveredRooms, startSyncDiscovery, startSyncHost, stopSyncHost } from './syncServer';
 import {
   app,
   BrowserWindow,
@@ -127,7 +128,7 @@ function createNocturneTrayIconDataUrl(): string {
 }
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.nocturne.music');
+  app.setAppUserModelId('com.eclune.app');
 }
 
 function createPngNativeImage(
@@ -285,7 +286,7 @@ function createTray(): void {
   const icon = getNocturneIcon();
   tray = new Tray(icon);
   const contextMenu = Menu.buildFromTemplate([
-    { label: 'Show Nocturne', click: () => mainWindow?.show() },
+    { label: 'Show Eclune', click: () => mainWindow?.show() },
     { label: 'Toggle Mini Player', click: () => toggleMiniPlayer() },
     { type: 'separator' },
     { label: 'Play/Pause', click: () => mainWindow?.webContents.send('media-key', 'play-pause') },
@@ -298,12 +299,29 @@ function createTray(): void {
     }},
     { label: 'Quit', click: () => app.quit() },
   ]);
-  tray.setToolTip('Nocturne');
+  tray.setToolTip('Eclune');
   tray.setContextMenu(contextMenu);
   tray.on('click', () => mainWindow?.show());
 }
 
 // IPC handlers for window control
+ipcMain.handle('sync:start-host', (_event, opts: { code: string; name: string; isPrivate: boolean; permissionMode: string }) => {
+  return startSyncHost(opts, () => mainWindow);
+});
+
+ipcMain.handle('sync:broadcast', (_event, json: string) => {
+  broadcastSyncFromHost(json);
+});
+
+ipcMain.handle('sync:stop-host', () => {
+  stopSyncHost();
+});
+
+ipcMain.handle('sync:get-rooms', () => {
+  startSyncDiscovery(() => mainWindow);
+  return getDiscoveredRooms();
+});
+
 ipcMain.handle('window:minimize', () => {
   mainWindow?.minimize();
 });
@@ -415,7 +433,26 @@ function getStorageFilePath(): string {
   if (!existsSync(userDataDir)) {
     mkdirSync(userDataDir, { recursive: true });
   }
-  return join(userDataDir, 'nocturne-storage.json');
+  const eclunePath = join(userDataDir, 'eclune-storage.json');
+  if (!existsSync(eclunePath)) {
+    const appDataDir = app.getPath('appData');
+    const legacyCandidates = [
+      join(userDataDir, 'nocturne-storage.json'),
+      join(appDataDir, 'Nocturne', 'nocturne-storage.json'),
+      join(appDataDir, 'nocturne', 'nocturne-storage.json'),
+    ];
+    for (const legacy of legacyCandidates) {
+      if (existsSync(legacy)) {
+        try {
+          writeFileSync(eclunePath, readFileSync(legacy, 'utf-8'), 'utf-8');
+          break;
+        } catch {
+          // ignore migration error and continue checking
+        }
+      }
+    }
+  }
+  return eclunePath;
 }
 
 function readStorageStore(): Record<string, unknown> {

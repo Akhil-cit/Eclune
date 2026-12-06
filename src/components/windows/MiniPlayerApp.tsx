@@ -166,7 +166,7 @@ const SynchronizedLyricTicker: React.FC<SynchronizedLyricTickerProps> = ({
 
 export const MiniPlayerApp: React.FC = () => {
   const [state, setState] = useState<MiniPlayerStatePayload>({
-    title: 'Nocturne',
+    title: 'Eclune',
     artist: 'Ready to play',
     isPlaying: false,
   });
@@ -224,7 +224,7 @@ export const MiniPlayerApp: React.FC = () => {
 
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-white">
-              {state.title || 'Nocturne'}
+              {state.title || 'Eclune'}
             </p>
             <p className="truncate text-xs text-white/60">
               {state.artist || 'No track playing'}

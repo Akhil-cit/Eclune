@@ -9,6 +9,27 @@ const VERSION_QUALIFIER_PATTERNS: Array<[string, RegExp]> = [
   ['sped-up', /\b(sped\s*up|nightcore|slowed|reverb)\b/i],
 ];
 
+const SOUNDTRACK_AND_FEATURE_PARENS_RE =
+  /\s*[([](?:from\s+["'“”]?[^)\]]+|original\s+motion\s+picture\s+soundtrack|soundtrack(?:\s+version)?|ost|feat\.?\s+[^)\]]+|featuring\s+[^)\]]+|ft\.?\s+[^)\]]+)[)\]]/gi;
+
+const EDITION_PARENS_RE =
+  /\s*[([](?:remaster(?:ed)?(?:\s*\d{4})?|acoustic(?:\s+version)?|lo-?fi(?:\s+version)?|slowed(?:\s*(?:\+|&|and)?\s*reverb)?|reverb|unplugged|live(?:\s+at\s+[^)\]]+)?|remix(?:\s+by\s+[^)\]]+)?|radio\s+edit|extended(?:\s+mix|\s+version)?|single\s+version|album\s+version|deluxe(?:\s+edition)?|bonus\s+track|reprise|duet(?:\s+version)?|sad\s+version|instrumental|karaoke|explicit|clean)[)\]]/gi;
+
+const TRAILING_FEATURE_RE = /\s+(?:feat|featuring|ft)\.?\s+.+$/i;
+
+const TRAILING_DASH_EDITION_RE =
+  /\s*[-–—]\s*(?:from\s+["'“”]?.*|original\s+motion\s+picture\s+soundtrack|remaster(?:ed)?(?:\s*\d{4})?|single\s+version|album\s+version|acoustic(?:\s+version)?|lo-?fi(?:\s+version)?|slowed(?:\s*(?:\+|&|and)?\s*reverb)?|unplugged|live(?:\s+version)?|radio\s+edit|remix|reprise|duet|instrumental|karaoke)$/i;
+
+/**
+ * Strips combining diacritics ONLY from Latin characters so Indic scripts
+ * (Tamil, Hindi, Malayalam, Telugu, etc.) preserve their vowel & virama marks.
+ */
+export function stripLatinDiacritics(input: string): string {
+  return input.replace(/[\u00C0-\u024F\u1E00-\u1EFF]+/g, (segment) =>
+    segment.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')
+  );
+}
+
 export function normalizeUnicodeQuery(input: string): string {
   return String(input || '')
     .normalize('NFKC')
@@ -16,24 +37,58 @@ export function normalizeUnicodeQuery(input: string): string {
     .trim();
 }
 
+/**
+ * Normalizes a track title for cross-provider matching while retaining
+ * major edition signals via extractVersionSignature().
+ */
 export function normalizeTitle(title: string): string {
-  return normalizeUnicodeQuery(title)
+  return stripLatinDiacritics(normalizeUnicodeQuery(title))
     .toLowerCase()
-    .replace(/\s*\((?:feat|featuring|ft)\.?\s+[^)]*\)/gi, '')
-    .replace(/\s*\[(?:feat|featuring|ft)\.?\s+[^\]]*\]/gi, '')
-    .replace(/\s*-\s*(?:remaster(?:ed)?(?:\s*\d{4})?|single version|album version)$/i, '')
+    .replace(SOUNDTRACK_AND_FEATURE_PARENS_RE, '')
+    .replace(TRAILING_FEATURE_RE, '')
+    .replace(/\s*-\s*(?:remaster(?:ed)?(?:\s*\d{4})?|single version|album version|from\s+["'“”]?.*)$/i, '')
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Aggressively strips movie/soundtrack tags, edition labels, and featured
+ * artist suffixes so duplicate cuts under the same artist collapse together.
+ */
+export function canonicalizeTrackTitle(title: string): string {
+  let cleaned = stripLatinDiacritics(normalizeUnicodeQuery(title)).toLowerCase();
+  let prev = '';
+  while (prev !== cleaned) {
+    prev = cleaned;
+    cleaned = cleaned
+      .replace(SOUNDTRACK_AND_FEATURE_PARENS_RE, '')
+      .replace(EDITION_PARENS_RE, '')
+      .replace(TRAILING_FEATURE_RE, '')
+      .replace(TRAILING_DASH_EDITION_RE, '')
+      .trim();
+  }
+  return cleaned
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 export function normalizeArtistName(artist: string): string {
-  return normalizeUnicodeQuery(artist)
+  return stripLatinDiacritics(normalizeUnicodeQuery(artist))
     .toLowerCase()
     .split(/,|&|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b/i)[0]
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function getCanonicalTrackFingerprint(track: Track): string {
+  const titleKey = canonicalizeTrackTitle(track.title);
+  const primaryArtist =
+    track.artists?.[0]?.name || track.artist || '';
+  const artistKey = normalizeArtistName(primaryArtist);
+  return `${titleKey}::${artistKey}`;
 }
 
 export function extractVersionSignature(title: string, explicit?: boolean): string {
@@ -49,14 +104,39 @@ export function extractVersionSignature(title: string, explicit?: boolean): stri
   return flags.sort().join('|');
 }
 
+function getProviderQualityBonus(provider?: string): number {
+  switch (provider) {
+    case 'local':
+      return 400;
+    case 'jiosaavn':
+      return 260;
+    case 'tracks':
+      return 200;
+    case 'itunes':
+      return 120;
+    case 'commons':
+      return 60;
+    default:
+      return 0;
+  }
+}
+
 function getSourceQualityScore(track: Track): number {
   let score = 0;
   if (track.availability === 'full' || track.isLocal) score += 1200;
   if (track.isLocal) score += 500;
   if (track.isLossless || track.quality === 'LOSSLESS') score += 300;
-  if (track.provider === 'tracks') score += 50;
-  if (track.cover) score += 10;
-  if (track.duration > 0) score += 5;
+  score += getProviderQualityBonus(track.provider);
+  if (track.cover) score += 40;
+  if (track.duration > 0) score += 10;
+  if (track.quality === '320kbps') score += 25;
+  // Prefer cleaner canonical titles over heavily tagged soundtrack/edition titles on ties
+  if (canonicalizeTrackTitle(track.title) === normalizeTitle(track.title)) {
+    score += 15;
+  }
+  if (!extractVersionSignature(track.title)) {
+    score += 15;
+  }
   return score;
 }
 
@@ -67,15 +147,118 @@ function buildDedupeKey(track: Track): string {
   return `${titleKey}::${artistKey}::${versionSig}`;
 }
 
-function areDurationsCompatible(a: Track, b: Track): boolean {
+function areDurationsCompatible(a: Track, b: Track, toleranceSec = 8): boolean {
   if (!a.duration || !b.duration) return true;
-  // Catalog durations describe the recording, including on promotional listings.
-  return Math.abs(a.duration - b.duration) <= 8;
+  return Math.abs(a.duration - b.duration) <= toleranceSec;
 }
 
 export function sameRecording(a: Track, b: Track): boolean {
   if (a.isrc && b.isrc) return a.isrc.toUpperCase() === b.isrc.toUpperCase();
-  return buildDedupeKey(a) === buildDedupeKey(b) && areDurationsCompatible(a, b);
+  return buildDedupeKey(a) === buildDedupeKey(b) && areDurationsCompatible(a, b, 8);
+}
+
+function mergeGroupIntoCanonical(group: Track[]): Track {
+  const sorted = [...group].sort(
+    (a, b) => getSourceQualityScore(b) - getSourceQualityScore(a)
+  );
+  const primary = { ...sorted[0] };
+
+  const altMap = new Map<string, TrackAlternateSource>();
+  for (const item of sorted) {
+    if (item.alternateSources) {
+      for (const alt of item.alternateSources) {
+        altMap.set(`${alt.provider}:${alt.trackId}`, alt);
+      }
+    }
+    if (item.id !== primary.id) {
+      altMap.set(`${item.provider ?? 'unknown'}:${item.id}`, {
+        provider: item.provider ?? 'unknown',
+        trackId: item.id,
+        streamUrl: item.streamUrl,
+        quality: item.quality,
+        codec: item.codec,
+        credit: item.credit,
+        availability: item.availability ?? (item.isPreview ? 'preview' : undefined),
+      });
+    }
+  }
+
+  if (altMap.size > 0) {
+    primary.alternateSources = Array.from(altMap.values());
+  }
+  if (!primary.cover) {
+    const withCover = sorted.find((t) => Boolean(t.cover));
+    if (withCover) primary.cover = withCover.cover;
+  }
+  if (!primary.duration) {
+    const withDur = sorted.find((t) => t.duration > 0);
+    if (withDur) primary.duration = withDur.duration;
+  }
+
+  return primary;
+}
+
+/**
+ * Duration-bucket collapsing for Artist pages and multi-provider aggregations.
+ * Groups tracks by (canonicalTitle + primaryArtist) within a ±3s duration window,
+ * retaining the highest-priority canonical track (jiosaavn > itunes > commons,
+ * full stream & artwork prioritized) and returning collapsed alternate editions.
+ */
+export function collapseArtistTracks(
+  tracks: Track[],
+  durationWindowSec = 3
+): { canonical: Track[]; alternates: Track[] } {
+  const buckets: Track[][] = [];
+  const fingerprintToBuckets = new Map<string, number[]>();
+
+  for (const track of tracks) {
+    if (!track?.title) continue;
+    const fp = getCanonicalTrackFingerprint(track);
+    const candidateBuckets = fingerprintToBuckets.get(fp);
+    let placed = false;
+
+    if (candidateBuckets) {
+      for (const idx of candidateBuckets) {
+        const rep = buckets[idx][0];
+        if (
+          areDurationsCompatible(rep, track, durationWindowSec) ||
+          (track.isrc && rep.isrc && track.isrc.toUpperCase() === rep.isrc.toUpperCase())
+        ) {
+          buckets[idx].push(track);
+          placed = true;
+          break;
+        }
+      }
+    }
+
+    if (!placed) {
+      const nextIdx = buckets.length;
+      buckets.push([track]);
+      if (candidateBuckets) {
+        candidateBuckets.push(nextIdx);
+      } else {
+        fingerprintToBuckets.set(fp, [nextIdx]);
+      }
+    }
+  }
+
+  const canonical: Track[] = [];
+  const alternates: Track[] = [];
+
+  for (const group of buckets) {
+    const sorted = [...group].sort(
+      (a, b) => getSourceQualityScore(b) - getSourceQualityScore(a)
+    );
+    const primary = mergeGroupIntoCanonical(sorted);
+    canonical.push(primary);
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i].id !== primary.id) {
+        alternates.push(sorted[i]);
+      }
+    }
+  }
+
+  return { canonical, alternates };
 }
 
 function scoreMatchRelevance(track: Track, normalizedQuery: string): number {
@@ -148,42 +331,7 @@ export function deduplicateAndRankTracks(
     }
   }
 
-  const mergedTracks: Track[] = groups.map((group) => {
-    const sorted = [...group].sort(
-      (a, b) => getSourceQualityScore(b) - getSourceQualityScore(a)
-    );
-    const primary = { ...sorted[0] };
-
-    const altMap = new Map<string, TrackAlternateSource>();
-    for (const item of sorted) {
-      if (item.alternateSources) {
-        for (const alt of item.alternateSources) {
-          altMap.set(`${alt.provider}:${alt.trackId}`, alt);
-        }
-      }
-      if (item.id !== primary.id) {
-        altMap.set(`${item.provider ?? 'unknown'}:${item.id}`, {
-          provider: item.provider ?? 'unknown',
-          trackId: item.id,
-          streamUrl: item.streamUrl,
-          quality: item.quality,
-          codec: item.codec,
-          credit: item.credit,
-          availability: item.availability ?? (item.isPreview ? 'preview' : undefined),
-        });
-      }
-    }
-
-    if (altMap.size > 0) {
-      primary.alternateSources = Array.from(altMap.values());
-    }
-    if (!primary.cover) {
-      const withCover = sorted.find((t) => Boolean(t.cover));
-      if (withCover) primary.cover = withCover.cover;
-    }
-
-    return primary;
-  });
+  const mergedTracks: Track[] = groups.map(mergeGroupIntoCanonical);
 
   const normalizedQuery = normalizeUnicodeQuery(query);
   return mergedTracks.sort(

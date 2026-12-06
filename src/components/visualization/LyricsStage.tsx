@@ -10,6 +10,7 @@ import {
 import { renderLyricsMode } from '@/visualization/modes/lyricsModes';
 import { ConstellationView } from './ConstellationView';
 import { SpotifyLyrics } from '@/components/player/SpotifyLyrics';
+import { LyricsSyncControl } from '@/components/player/LyricsSyncControl';
 
 export interface BackgroundEngineCanvasProps {
   accentColor?: string;
@@ -193,6 +194,7 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({
   fullscreen = false,
 }) => {
   const visualizationMode = useUIStore((s) => s.visualizationMode);
+  const lyrics = usePlayerStore((s) => s.lyrics);
   const starSize = useStudioStore((s) => s.starSize);
   const lineOpacity = useStudioStore((s) => s.lineOpacity);
   const animationSpeed = useStudioStore((s) => s.animationSpeed);
@@ -228,6 +230,12 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({
           <SpotifyLyrics />
         ) : (
           renderLyricsMode(visualizationMode, accentColor)
+        )}
+
+        {visualizationMode !== 'spotify' && !fullscreen && lyrics && lyrics.isSynced !== false && (
+          <div className="pointer-events-auto absolute bottom-3 right-3 z-20 px-3 py-1.5 rounded-xl bg-black/60 backdrop-blur-xl border border-white/10">
+            <LyricsSyncControl compact />
+          </div>
         )}
       </div>
     </div>
