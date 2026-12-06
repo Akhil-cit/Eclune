@@ -10,11 +10,11 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Nocturne, **please do not open a public GitHub issue.**
+If you discover a security vulnerability in Eclune, **please do not open a public GitHub issue.**
 
 Instead, report it via one of the following:
 
-- **GitHub Security Advisories:** Use the [Private Vulnerability Reporting](https://github.com/Akhil-cit/Nocturne/security/advisories/new) feature on GitHub.
+- **GitHub Security Advisories:** Use the [Private Vulnerability Reporting](https://github.com/Akhil-cit/Eclune/security/advisories/new) feature on GitHub.
 - **Email:** Open a GitHub issue marked `[SECURITY]` and request a private channel if direct email is preferred.
 
 We will acknowledge your report within **72 hours** and aim to release a patch within **14 days** for confirmed critical issues.

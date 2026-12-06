@@ -1,4 +1,4 @@
-# Contributing to Nocturne
+# Contributing to Eclune
 
 Thank you for your interest in contributing! This guide explains how to get set up, what the standards are, and how to submit a pull request.
 
@@ -15,8 +15,8 @@ Please be respectful in all interactions. Harassment of any kind will not be tol
 1. **Fork** the repository on GitHub.
 2. **Clone** your fork locally:
    ```bash
-   git clone https://github.com/<your-username>/Nocturne.git
-   cd Nocturne
+   git clone https://github.com/<your-username>/Eclune.git
+   cd Eclune
    npm install
    ```
 3. Create a **feature branch**:

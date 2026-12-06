@@ -339,7 +339,7 @@ export function SettingsPage() {
               <p className="text-xs text-white/45 mt-1">
                 {backupMeta
                   ? `Last backup: ${new Date(backupMeta.createdAt).toLocaleString()} (${Math.round(backupMeta.sizeBytes / 1024)} KB)`
-                  : 'Export your playlists, liked songs, and settings locally (.nocturne-backup)'}
+                  : 'Export your playlists, liked songs, and settings locally (.eclune-backup)'}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -359,7 +359,7 @@ export function SettingsPage() {
                 Restore
                 <input
                   type="file"
-                  accept=".nocturne-backup,.json"
+                  accept=".eclune-backup,.nocturne-backup,.json"
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];

@@ -1,6 +1,6 @@
-# Nocturne — Permanent Agent Instructions
+# Eclune — Permanent Agent Instructions
 
-These instructions apply to every AI agent, model, swarm worker, and coding session working on Nocturne.
+These instructions apply to every AI agent, model, swarm worker, and coding session working on Eclune.
 
 ## 1. Repository & Legal Boundaries
 - **Preserve Reference Repositories:** Never modify, delete, or write to external reference repositories. Keep all new development inside this repository.

@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest a new feature or improvement for Nocturne
+about: Suggest a new feature or improvement for Eclune
 title: "[Feature] "
 labels: enhancement
 assignees: ''
