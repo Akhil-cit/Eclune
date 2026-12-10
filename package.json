@@ -1,6 +1,6 @@
 {
   "name": "eclune",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Eclune — Sound beyond the ordinary.",
   "main": "dist-electron/main.js",
   "author": "Eclune Contributors",

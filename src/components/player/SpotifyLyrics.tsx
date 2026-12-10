@@ -31,6 +31,7 @@ export function SpotifyLyrics() {
   const containerRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLDivElement>(null);
   const [userScrolled, setUserScrolled] = useState(false);
+  const [returnDirection, setReturnDirection] = useState<'up' | 'down'>('down');
   const [showOffsetBar, setShowOffsetBar] = useState(false);
   const [bgColor, setBgColor] = useState<string>(FALLBACK_BG);
 
@@ -95,6 +96,13 @@ export function SpotifyLyrics() {
   }, [currentLyricLine, lyrics, translationMode, translationFontSize, userScrolled, scrollToActiveLine]);
 
   const handleUserScroll = useCallback(() => {
+    const container = containerRef.current;
+    const lineEl = activeLineRef.current;
+    if (container && lineEl) {
+      const containerRect = container.getBoundingClientRect();
+      const lineRect = lineEl.getBoundingClientRect();
+      setReturnDirection(lineRect.top < containerRect.top + container.clientHeight * 0.2 ? 'up' : 'down');
+    }
     setUserScrolled(true);
   }, []);
 
@@ -252,7 +260,7 @@ export function SpotifyLyrics() {
             onClick={handleReturnToCurrent}
             className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-xl text-sm font-medium text-white transition-colors cursor-pointer shadow-lg"
           >
-            ↓ Return to current lyrics
+            {returnDirection === 'up' ? '↑' : '↓'} Return to current lyrics
           </motion.button>
         )}
       </AnimatePresence>

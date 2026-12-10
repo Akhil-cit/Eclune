@@ -72,3 +72,85 @@ export function isTrustedReleaseUrl(rawUrl: string): boolean {
     return false;
   }
 }
+
+export interface GithubReleaseAsset {
+  name?: string;
+  size?: number;
+  browser_download_url?: string;
+}
+
+export interface GithubReleaseRecord {
+  tag_name?: string;
+  draft?: boolean;
+  prerelease?: boolean;
+  published_at?: string;
+  body?: string;
+  html_url?: string;
+  assets?: GithubReleaseAsset[];
+}
+
+export function selectBestCompatibleRelease(
+  releases: GithubReleaseRecord[],
+  currentVersion: string,
+  platform: 'windows' | 'android',
+  channel: 'stable' | 'beta' = 'stable'
+): { release: GithubReleaseRecord; version: string; asset: GithubReleaseAsset } | null {
+  let best: { release: GithubReleaseRecord; version: string; asset: GithubReleaseAsset } | null = null;
+
+  for (const rel of releases) {
+    if (rel.draft) continue;
+    if (channel === 'stable' && rel.prerelease) continue;
+    const rawTag = (rel.tag_name ?? '').trim();
+    const parsed = parseSemver(rawTag);
+    if (!parsed) continue;
+    const version = rawTag.replace(/^v/i, '');
+    if (!isNewerVersion(version, currentVersion)) continue;
+
+    const asset = (rel.assets ?? []).find((a) => {
+      const name = (a.name ?? '').toLowerCase();
+      if (platform === 'android') return name.endsWith('.apk');
+      return name.endsWith('.exe') && !name.includes('__uninstaller');
+    });
+    if (!asset?.browser_download_url || !isTrustedReleaseUrl(asset.browser_download_url)) {
+      continue;
+    }
+
+    if (!best || compareSemver(version, best.version) > 0) {
+      best = { release: rel, version, asset };
+    }
+  }
+
+  return best;
+}
+
+export function buildCumulativeReleaseNotes(
+  releases: GithubReleaseRecord[],
+  fromVersion: string,
+  toVersion: string,
+  channel: 'stable' | 'beta' = 'stable'
+): string {
+  const relevant = releases
+    .filter((r) => {
+      if (r.draft) return false;
+      if (channel === 'stable' && r.prerelease) return false;
+      const v = (r.tag_name ?? '').replace(/^v/i, '');
+      if (!parseSemver(v)) return false;
+      return compareSemver(v, fromVersion) > 0 && compareSemver(v, toVersion) <= 0;
+    })
+    .sort((a, b) => {
+      const va = (a.tag_name ?? '').replace(/^v/i, '');
+      const vb = (b.tag_name ?? '').replace(/^v/i, '');
+      return compareSemver(vb, va);
+    });
+
+  if (relevant.length <= 1) {
+    return relevant[0]?.body ?? '';
+  }
+
+  return relevant
+    .map((r) => {
+      const tag = r.tag_name ?? '';
+      return `### ${tag}\n${(r.body ?? '').trim()}`;
+    })
+    .join('\n\n');
+}

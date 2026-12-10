@@ -3,7 +3,12 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { autoUpdater, type UpdateInfo, type ProgressInfo } from 'electron-updater';
 import { writeMainLog } from './diagnostics';
-import { isNewerVersion, isTrustedReleaseUrl } from '../src/services/updates/semver';
+import {
+  buildCumulativeReleaseNotes,
+  isNewerVersion,
+  selectBestCompatibleRelease,
+  type GithubReleaseRecord,
+} from '../src/services/updates/semver';
 
 export type UpdateLifecycleStatus =
   | 'idle'
@@ -35,7 +40,7 @@ export interface DesktopUpdateState {
   releaseUrl: string | null;
 }
 
-const GITHUB_LATEST_RELEASE_URL = 'https://api.github.com/repos/Akhil-cit/Eclune/releases/latest';
+const GITHUB_RELEASES_URL = 'https://api.github.com/repos/Akhil-cit/Eclune/releases?per_page=20';
 const CHECK_THROTTLE_MS = 10 * 60 * 1000;
 const PERIODIC_CHECK_MS = 6 * 60 * 60 * 1000;
 
@@ -222,7 +227,7 @@ async function checkViaGithubApi(manual: boolean): Promise<DesktopUpdateState> {
       headers['If-None-Match'] = cachedEtag;
     }
 
-    const res = await fetch(GITHUB_LATEST_RELEASE_URL, { headers });
+    const res = await fetch(GITHUB_RELEASES_URL, { headers });
     if (res.status === 304) {
       backoffFailures = 0;
       return setState({
@@ -250,44 +255,33 @@ async function checkViaGithubApi(manual: boolean): Promise<DesktopUpdateState> {
     if (etag) cachedEtag = etag;
     backoffFailures = 0;
 
-    const data = (await res.json()) as {
-      tag_name?: string;
-      published_at?: string;
-      body?: string;
-      html_url?: string;
-      assets?: Array<{ name?: string; size?: number; browser_download_url?: string }>;
-    };
+    const releases = (await res.json()) as GithubReleaseRecord[];
+    const currentVer = app.getVersion();
+    const best = selectBestCompatibleRelease(releases, currentVer, 'windows', 'stable');
 
-    const tag = (data.tag_name ?? '').replace(/^v/i, '');
-    const exeAsset = data.assets?.find((a) => a.name?.toLowerCase().endsWith('.exe'));
-    const trustedUrl =
-      exeAsset?.browser_download_url && isTrustedReleaseUrl(exeAsset.browser_download_url)
-        ? exeAsset.browser_download_url
-        : data.html_url && isTrustedReleaseUrl(data.html_url)
-          ? data.html_url
-          : null;
-
-    if (tag && isNewerVersion(tag, app.getVersion())) {
+    if (best) {
+      const notes = buildCumulativeReleaseNotes(releases, currentVer, best.version, 'stable');
       const next = setState({
         status: 'available',
-        latestVersion: tag,
-        releaseDate: data.published_at ?? null,
-        releaseNotes: data.body ?? null,
-        downloadSizeBytes: exeAsset?.size ?? null,
-        releaseUrl: trustedUrl,
+        latestVersion: best.version,
+        releaseDate: best.release.published_at ?? null,
+        releaseNotes: notes || best.release.body || null,
+        downloadSizeBytes: best.asset.size ?? null,
+        releaseUrl: best.asset.browser_download_url ?? best.release.html_url ?? null,
         lastCheckedAt: new Date().toISOString(),
         errorMessage: null,
       });
-      notifyUpdateAvailable(tag);
+      notifyUpdateAvailable(best.version);
       return next;
     }
 
+    const installedRel = releases.find((r) => (r.tag_name ?? '').replace(/^v/i, '') === currentVer);
     return setState({
       status: 'up-to-date',
-      latestVersion: tag || app.getVersion(),
-      releaseDate: data.published_at ?? null,
-      releaseNotes: data.body ?? null,
-      releaseUrl: trustedUrl,
+      latestVersion: currentVer,
+      releaseDate: installedRel?.published_at ?? null,
+      releaseNotes: installedRel?.body ?? null,
+      releaseUrl: installedRel?.html_url ?? null,
       lastCheckedAt: new Date().toISOString(),
       errorMessage: null,
     });

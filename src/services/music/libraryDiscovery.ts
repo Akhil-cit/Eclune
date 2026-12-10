@@ -431,15 +431,19 @@ export async function getLanguageTrending(
   });
 }
 
-export async function getGenreShelfTracks(genreId: string): Promise<Track[]> {
+export async function getGenreShelfTracks(
+  genreId: string,
+  language: HomeLanguageFilter = 'All'
+): Promise<Track[]> {
   const cfg = GENRE_CONFIGS.find((g) => g.id === genreId);
   if (!cfg) return [];
 
-  return runCachedFeed(cfg.id, async () => {
+  const cacheKey = language === 'All' ? cfg.id : `${cfg.id}:${language.toLowerCase()}`;
+  return runCachedFeed(cacheKey, async () => {
     let tracks: Track[] = [];
 
-    // 1. Verified iTunes Genre RSS chart (cross-resolved to playable JioSaavn streams)
-    if (cfg.itunesGenreId) {
+    // 1. Verified iTunes Genre RSS chart for global/English mode
+    if ((language === 'All' || language === 'English') && cfg.itunesGenreId) {
       const genreChart = await itunesProvider
         .fetchTopSongsByGenre(cfg.itunesGenreId, 'us', 30)
         .catch(() => [] as Track[]);
@@ -448,16 +452,20 @@ export async function getGenreShelfTracks(genreId: string): Promise<Track[]> {
       }
     }
 
-    // 2. Curated JioSaavn playlist tracks (never generic song-title keyword spam)
+    // 2. Curated language-aware JioSaavn playlist tracks (never generic song-title keyword spam)
     if (tracks.length < 15) {
+      const langPrefix = language === 'All' ? '' : `${language} `;
       const plSearch = await jiosaavnProvider
-        .search(cfg.playlistQuery)
+        .search(`${langPrefix}${cfg.playlistQuery}`.trim())
         .catch(() => ({ tracks: [] as Track[], playlists: [] as OnlinePlaylist[], albums: [], artists: [] }));
       for (const pl of (plSearch.playlists ?? []).slice(0, 2)) {
         const detail = await jiosaavnProvider.getPlaylist(pl.id).catch(() => null);
         if (detail?.tracks?.length) {
           tracks = [...tracks, ...detail.tracks];
         }
+      }
+      if (tracks.length < 10 && plSearch.tracks.length > 0) {
+        tracks = [...tracks, ...plSearch.tracks];
       }
     }
 
@@ -470,20 +478,18 @@ export async function getGenreShelfTracks(genreId: string): Promise<Track[]> {
 export async function loadHomeDiscovery(
   activeLanguage: HomeLanguageFilter
 ): Promise<HomeDiscoverySnapshot> {
+  const includeGlobalCharts = activeLanguage === 'All' || activeLanguage === 'English';
   const prioritizedLanguages =
     activeLanguage === 'All'
       ? LANGUAGE_CONFIGS.slice(0, 4)
-      : [
-          ...LANGUAGE_CONFIGS.filter((c) => c.language === activeLanguage),
-          ...LANGUAGE_CONFIGS.filter((c) => c.language !== activeLanguage).slice(0, 2),
-        ];
+      : LANGUAGE_CONFIGS.filter((c) => c.language === activeLanguage);
 
   const [billboardTop50, top150Hits, languageTracksList, genreTracksList] =
     await Promise.all([
-      getBillboardTop50(),
-      getTop150Hits(),
+      includeGlobalCharts ? getBillboardTop50() : Promise.resolve([] as Track[]),
+      includeGlobalCharts ? getTop150Hits() : Promise.resolve([] as Track[]),
       Promise.all(prioritizedLanguages.map((cfg) => getLanguageTrending(cfg.language))),
-      Promise.all(GENRE_CONFIGS.map((g) => getGenreShelfTracks(g.id))),
+      Promise.all(GENRE_CONFIGS.map((g) => getGenreShelfTracks(g.id, activeLanguage))),
     ]);
 
   const languageShelves: DiscoveryShelf[] = prioritizedLanguages
@@ -497,8 +503,8 @@ export async function loadHomeDiscovery(
     .filter((s) => s.tracks.length > 0);
 
   const genreShelves: DiscoveryShelf[] = GENRE_CONFIGS.map((g, idx) => ({
-    id: g.id,
-    title: g.title,
+    id: activeLanguage === 'All' ? g.id : `${g.id}:${activeLanguage.toLowerCase()}`,
+    title: activeLanguage === 'All' ? g.title : `${activeLanguage} ${g.title}`,
     subtitle: g.subtitle,
     tracks: genreTracksList[idx] ?? [],
     kind: 'genre' as const,
@@ -558,15 +564,21 @@ export async function getDiscoverPlaylistById(
     };
   }
 
-  const genreCfg = GENRE_CONFIGS.find((g) => g.id === id);
+  const parts = id.split(':');
+  const baseGenreId = parts.length >= 2 ? `${parts[0]}:${parts[1]}` : id;
+  const genreCfg = GENRE_CONFIGS.find((g) => g.id === baseGenreId);
   if (genreCfg) {
-    const tracks = await getGenreShelfTracks(genreCfg.id);
+    const rawLang = parts[2];
+    const lang = rawLang
+      ? ((rawLang.toLowerCase() === 'k-pop' ? 'K-Pop' : rawLang.charAt(0).toUpperCase() + rawLang.slice(1)) as HomeLanguageFilter)
+      : 'All';
+    const tracks = await getGenreShelfTracks(genreCfg.id, lang);
     return {
       id,
-      title: `${genreCfg.title} Hits`,
+      title: lang === 'All' ? `${genreCfg.title} Hits` : `${lang} ${genreCfg.title}`,
       description: genreCfg.subtitle,
       cover: tracks.find((t) => t.cover)?.cover ?? '',
-      creator: 'Nocturne Genres',
+      creator: 'Eclune Genres',
       trackCount: tracks.length,
       provider: 'discovery',
       tracks,

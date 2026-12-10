@@ -532,68 +532,70 @@ export function HomePage() {
 
       {/* Charts: Billboard Top 50 & Top 150 Hits */}
       <section className="space-y-8" aria-label="Charts and Discovery">
-        {/* Top 50 Hits (Apple Music US) */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Flame className="w-4 h-4 text-amber-400" />
-              <h2 className="text-base font-medium text-white/90">
-                Top 50 Hits
-              </h2>
-              <span className="text-[11px] text-white/40">Apple Music US</span>
+        {/* Top 50 Hits (Apple Music US) — shown for All or English only */}
+        {(preferredHomeLanguage === 'All' || preferredHomeLanguage === 'English') && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Flame className="w-4 h-4 text-amber-400" />
+                <h2 className="text-base font-medium text-white/90">
+                  Top 50 Hits
+                </h2>
+                <span className="text-[11px] text-white/40">Apple Music US</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/discover/playlist/chart%3Abillboard-top-50')}
+                className="text-xs text-white/55 hover:text-white cursor-pointer"
+              >
+                View all 50
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('/discover/playlist/chart%3Abillboard-top-50')}
-              className="text-xs text-white/55 hover:text-white cursor-pointer"
-            >
-              View all 50
-            </button>
-          </div>
 
-          {discoveryLoading && !discovery ? (
-            <div className="flex gap-4 overflow-hidden">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="w-40 h-52 shrink-0 rounded-xl bg-white/[0.04] animate-pulse" />
-              ))}
-            </div>
-          ) : discovery && discovery.billboardTop50.length > 0 ? (
-            <HorizontalCarousel ariaLabel="Billboard Top 50" className="pb-2">
-              {discovery.billboardTop50.slice(0, 20).map((track, idx) => (
-                <button
-                  key={`${track.id}-${idx}`}
-                  type="button"
-                  onClick={() => playFromList(discovery.billboardTop50, idx)}
-                  className="group w-40 shrink-0 text-left rounded-xl p-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] transition-all cursor-pointer"
-                >
-                  <div className="relative w-full aspect-square rounded-lg bg-white/5 overflow-hidden mb-2.5 flex items-center justify-center">
-                    <ArtworkImage
-                      src={track.cover}
-                      alt={track.title}
-                      type="track"
-                      title={track.title}
-                      artist={track.artist}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      iconClassName="w-8 h-8 text-white/25"
-                    />
-                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md text-[10px] font-semibold text-white tabular-nums">
-                      #{idx + 1}
-                    </span>
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <span className="w-10 h-10 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center shadow-lg">
-                        <Play className="w-4 h-4 fill-current ml-0.5" />
+            {discoveryLoading && !discovery ? (
+              <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="w-40 h-52 shrink-0 rounded-xl bg-white/[0.04] animate-pulse" />
+                ))}
+              </div>
+            ) : discovery && discovery.billboardTop50.length > 0 ? (
+              <HorizontalCarousel ariaLabel="Top 50 Hits" className="pb-2">
+                {discovery.billboardTop50.slice(0, 20).map((track, idx) => (
+                  <button
+                    key={`${track.id}-${idx}`}
+                    type="button"
+                    onClick={() => playFromList(discovery.billboardTop50, idx)}
+                    className="group w-40 shrink-0 text-left rounded-xl p-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] transition-all cursor-pointer"
+                  >
+                    <div className="relative w-full aspect-square rounded-lg bg-white/5 overflow-hidden mb-2.5 flex items-center justify-center">
+                      <ArtworkImage
+                        src={track.cover}
+                        alt={track.title}
+                        type="track"
+                        title={track.title}
+                        artist={track.artist}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        iconClassName="w-8 h-8 text-white/25"
+                      />
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md text-[10px] font-semibold text-white tabular-nums">
+                        #{idx + 1}
                       </span>
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span className="w-10 h-10 rounded-full bg-white text-[#0a0a0a] flex items-center justify-center shadow-lg">
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <p className="text-sm font-medium text-white truncate">{track.title}</p>
-                  <p className="text-xs text-white/45 truncate">{track.artist}</p>
-                </button>
-              ))}
-            </HorizontalCarousel>
-          ) : (
-            <p className="text-xs text-white/40">Charts are unavailable offline.</p>
-          )}
-        </div>
+                    <p className="text-sm font-medium text-white truncate">{track.title}</p>
+                    <p className="text-xs text-white/45 truncate">{track.artist}</p>
+                  </button>
+                ))}
+              </HorizontalCarousel>
+            ) : (
+              <p className="text-xs text-white/40">Charts are unavailable offline.</p>
+            )}
+          </div>
+        )}
 
         {/* Top 150 Hits */}
         {discovery && discovery.top150Hits.length > 0 && (
