@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   Bug,
@@ -45,6 +46,7 @@ const QUALITY_OPTIONS: { value: AudioQualityPreference; label: string }[] = [
 ];
 
 export function SettingsPage() {
+  const navigate = useNavigate();
   const backgroundMode = useUIStore((s) => s.backgroundMode);
   const setBackgroundMode = useUIStore((s) => s.setBackgroundMode);
   const graphicsQuality = useStudioStore((s) => s.graphicsQuality);
@@ -664,6 +666,14 @@ export function SettingsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => navigate('/updates')}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Open Software Update
+              </Button>
               <Button
                 variant="secondary"
                 size="sm"

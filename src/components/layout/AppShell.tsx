@@ -82,7 +82,7 @@ export function AppShell({ children }: AppShellProps) {
                 <button
                   type="button"
                   onClick={() =>
-                    updateStatus === 'ready' ? void installAndRestart() : navigate('/settings')
+                    updateStatus === 'ready' ? void installAndRestart() : navigate('/updates')
                   }
                   className="px-3 py-1 rounded-lg bg-white text-[#0a0a0a] text-xs font-medium hover:bg-white/90 cursor-pointer"
                 >

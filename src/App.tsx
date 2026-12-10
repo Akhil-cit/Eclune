@@ -15,6 +15,7 @@ import SearchPage from '@/components/pages/SearchPage';
 import { PageErrorBoundary } from '@/components/ui/PageErrorBoundary';
 import NowPlaying from '@/components/player/NowPlaying';
 import SettingsPage from '@/components/pages/SettingsPage';
+import SoftwareUpdatePage from '@/components/pages/SoftwareUpdatePage';
 import StudioPage from '@/components/pages/StudioPage';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useLibraryStore } from '@/stores/libraryStore';
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="/now-playing" element={<NowPlaying />} />
           <Route path="/studio" element={<StudioPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/updates" element={<SoftwareUpdatePage />} />
         </Routes>
       </AppShell>
       <QueueDrawer />
