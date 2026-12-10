@@ -4,6 +4,8 @@ import App from './App';
 import { MiniPlayerApp } from './components/windows/MiniPlayerApp';
 import { OverlayApp } from './components/windows/OverlayApp';
 import { initSessionPersistence } from '@/services/playback/sessionPersistence';
+import { initRendererErrorHandlers } from '@/services/diagnostics/diagnosticsService';
+import { RootErrorBoundary } from '@/components/ui/RootErrorBoundary';
 import '@/styles/globals.css';
 
 const params = new URLSearchParams(window.location.search);
@@ -12,6 +14,7 @@ const isMini = params.get('mini') === '1';
 
 // Wire lifecycle & listening history integration synchronously in main app window only
 if (!isOverlay && !isMini) {
+  initRendererErrorHandlers();
   initSessionPersistence();
   void import('@/services/history/listeningSessionIntegration');
   void import('@/stores/analyticsStore').then((m) => m.initGlobalAnalytics());
@@ -19,6 +22,8 @@ if (!isOverlay && !isMini) {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {isOverlay ? <OverlayApp /> : isMini ? <MiniPlayerApp /> : <App />}
+    <RootErrorBoundary>
+      {isOverlay ? <OverlayApp /> : isMini ? <MiniPlayerApp /> : <App />}
+    </RootErrorBoundary>
   </React.StrictMode>,
 );

@@ -187,6 +187,29 @@ const electronAPI = {
     ipcRenderer.on('sync:rooms-updated', handler);
     return () => ipcRenderer.removeListener('sync:rooms-updated', handler);
   },
+
+  // Updates
+  getUpdateState: () => ipcRenderer.invoke('update:getState'),
+  checkForUpdates: (manual = true) => ipcRenderer.invoke('update:check', manual),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  setUpdatePrefs: (opts: { autoDownload?: boolean; notificationsEnabled?: boolean }) =>
+    ipcRenderer.invoke('update:setPrefs', opts),
+  onUpdateState: (cb: (state: unknown) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: unknown) => cb(state);
+    ipcRenderer.on('update:state', handler);
+    return () => ipcRenderer.removeListener('update:state', handler);
+  },
+
+  // Diagnostics & Crash Reporting
+  logDiagnostic: (level: 'INFO' | 'WARN' | 'ERROR', scope: string, message: string, detail?: string) => {
+    ipcRenderer.send('diag:log', level, scope, message, detail);
+  },
+  getPreviousCrash: () => ipcRenderer.invoke('diag:getPreviousCrash'),
+  clearPreviousCrash: () => ipcRenderer.invoke('diag:clearPreviousCrash'),
+  getDiagnosticSnapshot: () => ipcRenderer.invoke('diag:getSnapshot'),
+  saveDiagnosticBundle: (json: string) => ipcRenderer.invoke('diag:saveBundle', json),
+  clearDiagnostics: () => ipcRenderer.invoke('diag:clear'),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

@@ -336,11 +336,31 @@ export class ItunesProvider implements IMusicProvider {
     }
 
     // Fallback: iTunes legacy RSS JSON
+    return this.fetchLegacyTopSongsRss(
+      `https://itunes.apple.com/${safeCountry}/rss/topsongs/limit=${safeLimit}/json`,
+      safeCountry
+    );
+  }
+
+  /**
+   * Fetches genre-specific top songs via iTunes RSS genre charts (e.g. Pop=14, Hip-Hop=18, Rock=21).
+   */
+  public async fetchTopSongsByGenre(
+    genreId: number,
+    country = 'us',
+    limit = 30
+  ): Promise<Track[]> {
+    const safeLimit = Math.max(1, Math.min(100, Math.round(limit)));
+    const safeCountry = country.toLowerCase();
+    return this.fetchLegacyTopSongsRss(
+      `https://itunes.apple.com/${safeCountry}/rss/topsongs/limit=${safeLimit}/genre=${genreId}/json`,
+      safeCountry
+    );
+  }
+
+  private async fetchLegacyTopSongsRss(url: string, safeCountry: string): Promise<Track[]> {
     try {
-      const res = await fetch(
-        `https://itunes.apple.com/${safeCountry}/rss/topsongs/limit=${safeLimit}/json`,
-        { headers: { Accept: 'application/json' } }
-      );
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!res.ok) return [];
       const data = (await res.json()) as {
         feed?: {

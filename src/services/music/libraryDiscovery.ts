@@ -1,3 +1,4 @@
+import { resolveArtwork } from './artworkResolver';
 import { itunesProvider } from './itunesProvider';
 import { jiosaavnProvider } from './jiosaavnProvider';
 import { musicProviderManager } from './provider';
@@ -47,7 +48,7 @@ export const localPlaylistImporter: PlaylistImporter = {
 
 // ─── Home Discovery Charts, Languages & Genres (30-min TTL Cache) ───────────
 
-const DISCOVERY_CACHE_KEY = 'nocturne-home-discovery-v1';
+const DISCOVERY_CACHE_KEY = 'eclune-home-discovery-v2';
 const DISCOVERY_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 export const HOME_LANGUAGE_PILLS: HomeLanguageFilter[] = [
@@ -98,16 +99,113 @@ const GENRE_CONFIGS: Array<{
   title: string;
   subtitle: string;
   query: string;
+  itunesGenreId?: number;
+  playlistQuery: string;
+  spamKeywords: string[];
 }> = [
-  { id: 'genre:pop', title: 'Pop', subtitle: 'Chart-topping pop essentials', query: 'Pop Hits' },
-  { id: 'genre:hiphop', title: 'Hip-Hop / Rap', subtitle: 'Heavy beats & top bars', query: 'Hip Hop Rap Hits' },
-  { id: 'genre:melody', title: 'Melody & Romantic', subtitle: 'Soulful acoustic & film melodies', query: 'Tamil Romantic Melody Hits' },
-  { id: 'genre:indie', title: 'Indie', subtitle: 'Alternative & independent cuts', query: 'Indie Chill Hits' },
-  { id: 'genre:lofi', title: 'Lo-Fi / Chill', subtitle: 'Late-night study & ambient beats', query: 'Lo-Fi Chill Beats' },
-  { id: 'genre:electronic', title: 'Electronic', subtitle: 'Synthwave, house & EDM', query: 'Electronic Dance Hits' },
-  { id: 'genre:rock', title: 'Rock', subtitle: 'Classic & modern rock anthems', query: 'Rock Classics Hits' },
-  { id: 'genre:classical', title: 'Classical / Instrumental', subtitle: 'Orchestral, Carnatic & instrumental', query: 'Instrumental Classical Music' },
+  {
+    id: 'genre:pop',
+    title: 'Pop',
+    subtitle: 'Chart-topping pop essentials',
+    query: 'Today Top Pop Hits',
+    itunesGenreId: 14,
+    playlistQuery: 'Top Pop Hits',
+    spamKeywords: ['pop', 'pop hits', 'pop music', 'pop song'],
+  },
+  {
+    id: 'genre:hiphop',
+    title: 'Hip-Hop / Rap',
+    subtitle: 'Heavy beats & top bars',
+    query: 'Rap Caviar Top Hip Hop',
+    itunesGenreId: 18,
+    playlistQuery: 'Rap Hip Hop Hits',
+    spamKeywords: ['hip hop', 'hip-hop', 'hip hop rap', 'rap', 'rap beat'],
+  },
+  {
+    id: 'genre:melody',
+    title: 'Melody & Romantic',
+    subtitle: 'Soulful acoustic & film melodies',
+    query: 'Tamil Romantic Melody',
+    playlistQuery: 'Romantic Melody Hits',
+    spamKeywords: ['melody', 'romantic melody'],
+  },
+  {
+    id: 'genre:indie',
+    title: 'Indie',
+    subtitle: 'Alternative & independent cuts',
+    query: 'Indie Alternative',
+    itunesGenreId: 20,
+    playlistQuery: 'Indie Hits',
+    spamKeywords: ['indie', 'indie chill'],
+  },
+  {
+    id: 'genre:lofi',
+    title: 'Lo-Fi / Chill',
+    subtitle: 'Late-night study & ambient beats',
+    query: 'Chill Lo-Fi',
+    itunesGenreId: 15,
+    playlistQuery: 'Lofi Chill Beats',
+    spamKeywords: ['lofi', 'lo-fi', 'lofi beats', 'chill beats'],
+  },
+  {
+    id: 'genre:electronic',
+    title: 'Electronic',
+    subtitle: 'Synthwave, house & EDM',
+    query: 'Electronic Dance',
+    itunesGenreId: 17,
+    playlistQuery: 'EDM Dance Hits',
+    spamKeywords: ['electronic', 'electronic dance', 'edm'],
+  },
+  {
+    id: 'genre:rock',
+    title: 'Rock',
+    subtitle: 'Classic & modern rock anthems',
+    query: 'Rock Anthems',
+    itunesGenreId: 21,
+    playlistQuery: 'Rock Classics',
+    spamKeywords: ['rock', 'rock music', 'rock hits'],
+  },
+  {
+    id: 'genre:classical',
+    title: 'Classical / Instrumental',
+    subtitle: 'Orchestral, Carnatic & instrumental',
+    query: 'Instrumental Classical',
+    itunesGenreId: 5,
+    playlistQuery: 'Classical Instrumental',
+    spamKeywords: ['classical', 'instrumental', 'classical music'],
+  },
 ];
+
+const COMPILATION_ALBUM_RE =
+  /\b(best of \d{4}|top hits|superhits|trending today|chartbusters|non[- ]stop|hits of \d{4}|mega hits)\b/i;
+
+function isGenericGenreTitleSpam(track: Track, spamKeywords: string[]): boolean {
+  const normTitle = track.title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return spamKeywords.some((kw) => normTitle === kw || normTitle.startsWith(`${kw} `));
+}
+
+async function enrichCompilationArtwork(tracks: Track[], maxLookups = 10): Promise<Track[]> {
+  let lookups = 0;
+  return mapWithConcurrency(tracks, 4, async (track) => {
+    const albumTitle = track.album?.title ?? '';
+    if (!track.cover || (COMPILATION_ALBUM_RE.test(albumTitle) && lookups < maxLookups)) {
+      lookups += 1;
+      try {
+        const resolved = await resolveArtwork({
+          type: 'track',
+          title: track.title,
+          artist: track.artist,
+        });
+        if (resolved) {
+          return { ...track, cover: resolved };
+        }
+      } catch {
+        // Retain original artwork on lookup failure
+      }
+    }
+    return track;
+  });
+}
 
 interface CachedEntry {
   tracks: Track[];
@@ -300,10 +398,25 @@ export async function getLanguageTrending(
   if (!cfg) return [];
 
   return runCachedFeed(cfg.id, async () => {
-    const saavnRes = await jiosaavnProvider
-      .searchWithLimit(cfg.query, 25)
-      .catch(() => ({ tracks: [] as Track[] }));
-    let tracks = saavnRes.tracks;
+    // Prefer curated JioSaavn playlists first to avoid generic compilation song search spam
+    const searchRes = await jiosaavnProvider
+      .search(cfg.query)
+      .catch(() => ({ tracks: [] as Track[], playlists: [] as OnlinePlaylist[], albums: [], artists: [] }));
+
+    let tracks: Track[] = [];
+    const topPlaylist = searchRes.playlists?.[0];
+    if (topPlaylist) {
+      const plDetail = await jiosaavnProvider.getPlaylist(topPlaylist.id).catch(() => null);
+      if (plDetail?.tracks?.length) {
+        tracks = plDetail.tracks;
+      }
+    }
+    if (tracks.length < 12) {
+      const songRes = await jiosaavnProvider
+        .searchWithLimit(cfg.query, 25)
+        .catch(() => ({ tracks: [] as Track[] }));
+      tracks = [...tracks, ...songRes.tracks];
+    }
 
     if (cfg.country && tracks.length < 15) {
       const chart = await itunesProvider
@@ -313,7 +426,8 @@ export async function getLanguageTrending(
       tracks = [...tracks, ...resolved];
     }
 
-    return collapseArtistTracks(tracks, 3).canonical.slice(0, 30);
+    const deduped = collapseArtistTracks(tracks, 3).canonical.slice(0, 30);
+    return enrichCompilationArtwork(deduped, 10);
   });
 }
 
@@ -322,10 +436,34 @@ export async function getGenreShelfTracks(genreId: string): Promise<Track[]> {
   if (!cfg) return [];
 
   return runCachedFeed(cfg.id, async () => {
-    const res = await jiosaavnProvider
-      .searchWithLimit(cfg.query, 25)
-      .catch(() => ({ tracks: [] as Track[] }));
-    return collapseArtistTracks(res.tracks, 3).canonical.slice(0, 30);
+    let tracks: Track[] = [];
+
+    // 1. Verified iTunes Genre RSS chart (cross-resolved to playable JioSaavn streams)
+    if (cfg.itunesGenreId) {
+      const genreChart = await itunesProvider
+        .fetchTopSongsByGenre(cfg.itunesGenreId, 'us', 30)
+        .catch(() => [] as Track[]);
+      if (genreChart.length > 0) {
+        tracks = await crossResolveChartTracks(genreChart, 25);
+      }
+    }
+
+    // 2. Curated JioSaavn playlist tracks (never generic song-title keyword spam)
+    if (tracks.length < 15) {
+      const plSearch = await jiosaavnProvider
+        .search(cfg.playlistQuery)
+        .catch(() => ({ tracks: [] as Track[], playlists: [] as OnlinePlaylist[], albums: [], artists: [] }));
+      for (const pl of (plSearch.playlists ?? []).slice(0, 2)) {
+        const detail = await jiosaavnProvider.getPlaylist(pl.id).catch(() => null);
+        if (detail?.tracks?.length) {
+          tracks = [...tracks, ...detail.tracks];
+        }
+      }
+    }
+
+    const filtered = tracks.filter((t) => !isGenericGenreTitleSpam(t, cfg.spamKeywords));
+    const deduped = collapseArtistTracks(filtered, 3).canonical.slice(0, 30);
+    return enrichCompilationArtwork(deduped, 8);
   });
 }
 
@@ -377,14 +515,14 @@ export async function loadHomeDiscovery(
 export async function getDiscoverPlaylistById(
   id: string
 ): Promise<(OnlinePlaylist & { tracks: Track[] }) | null> {
-  if (id === 'chart:billboard-top-50') {
+  if (id === 'chart:billboard-top-50' || id === 'chart:top-50') {
     const tracks = await getBillboardTop50();
     return {
       id,
-      title: 'Billboard Top 50',
-      description: 'Live US & Global top 50 chart rankings with cross-resolved playable streams.',
+      title: 'Top 50 Hits (Apple Music US)',
+      description: 'Live Apple Music US top 50 chart rankings with cross-resolved playable streams.',
       cover: tracks.find((t) => t.cover)?.cover ?? '',
-      creator: 'Nocturne Charts',
+      creator: 'Apple Music Charts',
       trackCount: tracks.length,
       provider: 'charts',
       tracks,

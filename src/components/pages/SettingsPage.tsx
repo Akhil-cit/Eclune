@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  Bug,
   Cpu,
+  Download,
   Globe,
   Info,
   Palette,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
+  Trash2,
   Type,
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Slider from '@/components/ui/Slider';
+import { useDiagnosticsStore, type CrashConsentMode } from '@/stores/diagnosticsStore';
+import { useUpdateStore } from '@/stores/updateStore';
 import type { AudioQualityPreference } from '@/services/music/types';
 import { useProviderStore } from '@/stores/providerStore';
 import { useTransitionStore } from '@/stores/transitionStore';
@@ -66,26 +72,9 @@ export function SettingsPage() {
   const [backupMeta, setBackupMeta] = useState(() => getLastBackupMeta());
   const [pendingBackup, setPendingBackup] = useState<NocturneBackupPayload | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
-  const [updateStatus, setUpdateStatus] = useState<string>('Up to date (v0.1.1)');
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
-  const handleCheckUpdates = async () => {
-    setCheckingUpdate(true);
-    try {
-      const res = await fetch('https://api.github.com/repos/Akhil-cit/Eclune/releases/latest');
-      if (!res.ok) {
-        setUpdateStatus('No published releases found yet.');
-        return;
-      }
-      const data = (await res.json()) as { tag_name?: string; html_url?: string };
-      const latest = data.tag_name ?? 'unknown';
-      setUpdateStatus(latest === 'v0.1.1' ? 'Up to date (v0.1.1)' : `Update available: ${latest}`);
-    } catch {
-      setUpdateStatus('Unable to check for updates (offline).');
-    } finally {
-      setCheckingUpdate(false);
-    }
-  };
+  const updateState = useUpdateStore();
+  const diagnostics = useDiagnosticsStore();
   const setAutoFallback = useProviderStore((s) => s.setAutoFallback);
   const setSearchAllProviders = useProviderStore((s) => s.setSearchAllProviders);
   const refreshHealth = useProviderStore((s) => s.refreshHealth);
@@ -423,35 +412,6 @@ export function SettingsPage() {
         </div>
 
         {/* About & Updates */}
-        <div className="space-y-2 pt-3 border-t border-white/[0.06]">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-white/45">
-                About & Updates
-              </p>
-              <p className="text-xs text-white/60 mt-1">{updateStatus}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                data-testid="check-updates-btn"
-                disabled={checkingUpdate}
-                onClick={() => void handleCheckUpdates()}
-                className="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 text-xs text-white cursor-pointer disabled:opacity-50"
-              >
-                {checkingUpdate ? 'Checking...' : 'Check for Updates'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void window.electronAPI?.openExternal('https://github.com/Akhil-cit/Eclune/releases')}
-                className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/12 text-xs text-white/75 cursor-pointer"
-              >
-                GitHub Releases
-              </button>
-            </div>
-          </div>
-        </div>
-
         <div className="flex items-center justify-between gap-4 pt-2 border-t border-white/[0.06]">
           <div>
             <p className="text-sm text-white/85">Auto-Fallback</p>
@@ -664,20 +624,185 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {/* About */}
-      <section className="rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] p-5 space-y-3">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-white">
-          <Info className="w-4 h-4 text-white/70" />
-          About
+      {/* About & Updates */}
+      <section className="rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 text-sm font-medium text-white">
+            <Info className="w-4 h-4 text-white/70" />
+            About &amp; Updates
+          </div>
+          <span className="text-xs font-mono text-white/55">
+            v{updateState.currentVersion} • stable
+          </span>
         </div>
-        <div className="text-xs text-white/55 space-y-1.5 leading-relaxed">
-          <p className="text-sm text-white/85 font-medium">Eclune v0.2.0</p>
-          <p>
-            Immersive desktop music player &amp; constellation lyrics visualization engine.
+
+        <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium text-white">
+                {updateState.status === 'checking' && 'Checking for updates...'}
+                {updateState.status === 'idle' && `Eclune v${updateState.currentVersion}`}
+                {updateState.status === 'up-to-date' && `Up to date (v${updateState.currentVersion})`}
+                {updateState.status === 'available' &&
+                  `Update available: v${updateState.latestVersion ?? 'new'}`}
+                {updateState.status === 'downloading' &&
+                  `Downloading v${updateState.latestVersion ?? ''} (${updateState.percent}%)`}
+                {updateState.status === 'ready' &&
+                  `Ready to install v${updateState.latestVersion ?? ''}`}
+                {updateState.status === 'installing' && 'Installing update and restarting...'}
+                {updateState.status === 'error' &&
+                  (updateState.errorMessage || 'Update check failed')}
+              </p>
+              <p className="text-[11px] text-white/45 mt-0.5">
+                {updateState.lastCheckedAt
+                  ? `Last checked: ${new Date(updateState.lastCheckedAt).toLocaleString()}`
+                  : 'Never checked this session'}
+                {updateState.downloadSizeBytes
+                  ? ` • ${(updateState.downloadSizeBytes / (1024 * 1024)).toFixed(1)} MB`
+                  : ''}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void updateState.checkForUpdates(true)}
+                disabled={updateState.status === 'checking' || updateState.status === 'downloading'}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${updateState.status === 'checking' ? 'animate-spin' : ''}`} />
+                Check for Updates
+              </Button>
+
+              {updateState.status === 'available' && updateState.nativeUpdaterAvailable && (
+                <Button size="sm" onClick={() => void updateState.downloadUpdate()}>
+                  <Download className="w-3.5 h-3.5" />
+                  Download Update
+                </Button>
+              )}
+
+              {updateState.status === 'available' && !updateState.nativeUpdaterAvailable && updateState.releaseUrl && (
+                <Button
+                  size="sm"
+                  onClick={() => void window.electronAPI?.openExternal?.(updateState.releaseUrl!)}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Open Release
+                </Button>
+              )}
+
+              {updateState.status === 'ready' && (
+                <Button size="sm" onClick={() => void updateState.installAndRestart()}>
+                  Restart &amp; Update
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {updateState.status === 'downloading' && (
+            <div className="space-y-1">
+              <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-400 transition-all"
+                  style={{ width: `${Math.min(100, Math.max(0, updateState.percent))}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-white/50">
+                {(updateState.downloadedBytes / (1024 * 1024)).toFixed(1)} MB
+                {updateState.downloadSizeBytes
+                  ? ` / ${(updateState.downloadSizeBytes / (1024 * 1024)).toFixed(1)} MB`
+                  : ''}
+                {updateState.bytesPerSecond > 0
+                  ? ` • ${(updateState.bytesPerSecond / (1024 * 1024)).toFixed(2)} MB/s`
+                  : ''}
+                {updateState.etaSeconds !== null ? ` • ~${updateState.etaSeconds}s left` : ''}
+              </p>
+            </div>
+          )}
+
+          {updateState.releaseNotes && (
+            <div className="pt-2 border-t border-white/[0.06]">
+              <p className="text-[11px] font-medium text-white/70 mb-1">What&apos;s New</p>
+              <p className="text-xs text-white/55 whitespace-pre-line line-clamp-4">
+                {updateState.releaseNotes}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <label className="flex items-center justify-between rounded-xl bg-white/[0.03] border border-white/[0.06] px-3.5 py-2.5 cursor-pointer">
+            <span className="text-white/80">Automatic background download</span>
+            <input
+              type="checkbox"
+              checked={updateState.autoDownload}
+              onChange={(e) => updateState.setAutoDownload(e.target.checked)}
+              className="accent-white"
+            />
+          </label>
+          <label className="flex items-center justify-between rounded-xl bg-white/[0.03] border border-white/[0.06] px-3.5 py-2.5 cursor-pointer">
+            <span className="text-white/80">Desktop update notifications</span>
+            <input
+              type="checkbox"
+              checked={updateState.notificationsEnabled}
+              onChange={(e) => updateState.setNotificationsEnabled(e.target.checked)}
+              className="accent-white"
+            />
+          </label>
+        </div>
+      </section>
+
+      {/* Privacy & Diagnostics */}
+      <section className="rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 text-sm font-medium text-white">
+            <ShieldCheck className="w-4 h-4 text-white/70" />
+            Privacy &amp; Diagnostics
+          </div>
+          <span className="text-xs text-white/45">
+            {diagnostics.pendingReports.length} local bundle(s)
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs text-white/60">
+            Crash reports are never uploaded without your consent. Tokens, user paths, and personal audio file paths are redacted.
           </p>
-          <p className="text-white/40 pt-1">
-            Music provider architecture inspired by Monochrome (Apache 2.0 License).
-          </p>
+          <div className="flex flex-wrap gap-2">
+            {(['ask', 'always', 'never'] as CrashConsentMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => diagnostics.setConsentMode(mode)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                  diagnostics.consentMode === mode
+                    ? 'bg-white text-[#0a0a0a] border-white'
+                    : 'bg-white/[0.04] text-white/70 border-white/10 hover:bg-white/[0.08]'
+                }`}
+              >
+                {mode === 'ask' ? 'Ask every time' : mode === 'always' ? 'Allow diagnostics' : 'Off'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => diagnostics.openReportModal({ category: 'unknown' })}
+          >
+            <Bug className="w-3.5 h-3.5" />
+            Report a Problem
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void diagnostics.clearAllDiagnostics()}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Clear Local Logs &amp; Reports
+          </Button>
         </div>
       </section>
     </div>

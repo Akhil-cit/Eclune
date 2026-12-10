@@ -18,12 +18,17 @@ import SettingsPage from '@/components/pages/SettingsPage';
 import StudioPage from '@/components/pages/StudioPage';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useLibraryStore } from '@/stores/libraryStore';
+import { useUpdateStore } from '@/stores/updateStore';
+import { useDiagnosticsStore } from '@/stores/diagnosticsStore';
+import { ReportProblemModal } from '@/components/diagnostics/DiagnosticsDialogs';
 
 export default function App() {
   useKeyboardShortcuts();
 
   useEffect(() => {
     void useLibraryStore.getState().hydrate();
+    void useUpdateStore.getState().hydrate();
+    void useDiagnosticsStore.getState().hydrate();
   }, []);
 
   return (
@@ -53,6 +58,7 @@ export default function App() {
       </AppShell>
       <QueueDrawer />
       <ImportDialog />
+      <ReportProblemModal />
     </HashRouter>
   );
 }

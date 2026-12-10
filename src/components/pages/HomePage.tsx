@@ -532,14 +532,15 @@ export function HomePage() {
 
       {/* Charts: Billboard Top 50 & Top 150 Hits */}
       <section className="space-y-8" aria-label="Charts and Discovery">
-        {/* Billboard Top 50 */}
+        {/* Top 50 Hits (Apple Music US) */}
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Flame className="w-4 h-4 text-amber-400" />
               <h2 className="text-base font-medium text-white/90">
-                Billboard Top 50
+                Top 50 Hits
               </h2>
+              <span className="text-[11px] text-white/40">Apple Music US</span>
             </div>
             <button
               type="button"

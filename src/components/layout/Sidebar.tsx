@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useUIStore } from '@/stores/uiStore';
+import { useUpdateStore } from '@/stores/updateStore';
 
 const navItems = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -27,6 +28,8 @@ const navItems = [
 export function Sidebar() {
   const immersiveMode = useUIStore((s) => s.immersiveMode);
   const toggleImmersiveMode = useUIStore((s) => s.toggleImmersiveMode);
+  const updateStatus = useUpdateStore((s) => s.status);
+  const hasUpdateBadge = updateStatus === 'available' || updateStatus === 'ready';
 
   return (
     <aside className="w-[60px] shrink-0 h-full flex flex-col items-center justify-between pt-4 pb-24 bg-white/[0.03] backdrop-blur-xl border-r border-white/[0.06] z-30 select-none">
@@ -52,6 +55,12 @@ export function Sidebar() {
                   <span className="absolute -left-2 w-0.5 h-5 rounded-r-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
                 )}
                 <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                {to === '/settings' && hasUpdateBadge && (
+                  <span
+                    data-testid="settings-update-badge"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                  />
+                )}
               </>
             )}
           </NavLink>

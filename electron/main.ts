@@ -1,5 +1,24 @@
 import { broadcastSyncFromHost, getDiscoveredRooms, startSyncDiscovery, startSyncHost, stopSyncHost } from './syncServer';
 import {
+  clearDesktopDiagnosticsFiles,
+  clearPreviousCrashSummary,
+  getDiagnosticsEnvironment,
+  getPreviousCrashSummary,
+  initDesktopCrashReporting,
+  markCleanShutdown,
+  readRecentMainLogs,
+  saveDiagnosticBundleToFile,
+  writeMainLog,
+} from './diagnostics';
+import {
+  checkForDesktopUpdates,
+  downloadDesktopUpdate,
+  getDesktopUpdateState,
+  initDesktopUpdater,
+  installDesktopUpdateAndRestart,
+  setUpdaterPreferences,
+} from './updater';
+import {
   app,
   BrowserWindow,
   dialog,
@@ -676,9 +695,40 @@ app.on('web-contents-created', (_event, contents) => {
 });
 
 app.whenReady().then(() => {
+  initDesktopCrashReporting((summary) => {
+    writeMainLog('ERROR', 'main', `Renderer crash detected: ${summary.reason}`);
+  });
   createWindow();
   registerGlobalShortcuts();
   createTray();
+  initDesktopUpdater(() => mainWindow);
+
+  ipcMain.handle('update:getState', () => getDesktopUpdateState());
+  ipcMain.handle('update:check', (_e, manual: boolean) => checkForDesktopUpdates(manual));
+  ipcMain.handle('update:download', () => downloadDesktopUpdate());
+  ipcMain.handle('update:install', () => installDesktopUpdateAndRestart());
+  ipcMain.handle('update:setPrefs', (_e, opts: { autoDownload?: boolean; notificationsEnabled?: boolean }) => {
+    setUpdaterPreferences(opts ?? {});
+    return true;
+  });
+
+  ipcMain.on('diag:log', (_e, level: 'INFO' | 'WARN' | 'ERROR', scope: string, message: string, detail?: string) => {
+    writeMainLog(level, scope, message, detail);
+  });
+  ipcMain.handle('diag:getPreviousCrash', () => getPreviousCrashSummary());
+  ipcMain.handle('diag:clearPreviousCrash', () => {
+    clearPreviousCrashSummary();
+    return true;
+  });
+  ipcMain.handle('diag:getSnapshot', () => ({
+    environment: getDiagnosticsEnvironment(),
+    recentLogs: readRecentMainLogs(150),
+  }));
+  ipcMain.handle('diag:saveBundle', (_e, json: string) => saveDiagnosticBundleToFile(json));
+  ipcMain.handle('diag:clear', () => {
+    clearDesktopDiagnosticsFiles();
+    return true;
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -695,6 +745,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('will-quit', () => {
+  markCleanShutdown();
   globalShortcut.unregisterAll();
   destroyOverlayWindow();
   destroyMiniPlayerWindow();

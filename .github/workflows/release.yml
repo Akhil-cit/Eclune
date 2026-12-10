@@ -20,6 +20,14 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx vite build
       - run: npx electron-builder --win --publish never
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          Get-ChildItem release\*.exe, release\*.blockmap, release\latest.yml |
+            ForEach-Object {
+              $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+              "$hash  $($_.Name)"
+            } | Out-File -FilePath release\SHA256SUMS.txt -Encoding ascii
       - uses: softprops/action-gh-release@v2
         with:
           draft: true
@@ -27,3 +35,4 @@ jobs:
             release/*.exe
             release/*.blockmap
             release/latest.yml
+            release/SHA256SUMS.txt

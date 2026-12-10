@@ -1,6 +1,6 @@
 {
   "name": "eclune",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Eclune — Sound beyond the ordinary.",
   "main": "dist-electron/main.js",
   "author": "Eclune Contributors",
@@ -24,6 +24,7 @@
   "dependencies": {
     "color-thief-browser": "^2.0.2",
     "des.js": "^1.1.0",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.513.0",
     "motion": "^12.12.1",
     "react": "^19.1.0",
@@ -32,7 +33,6 @@
     "zustand": "^5.0.5"
   },
   "devDependencies": {
-    "playwright": "^1.52.0",
     "@tailwindcss/vite": "^4.1.8",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.6",
@@ -40,6 +40,7 @@
     "autoprefixer": "^10.4.21",
     "electron": "^36.3.0",
     "electron-builder": "^26.0.12",
+    "playwright": "^1.52.0",
     "tailwindcss": "^4.1.8",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
