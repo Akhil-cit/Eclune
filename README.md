@@ -16,8 +16,8 @@
   <a href="https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.0">
     <img src="https://img.shields.io/badge/Windows-0.3.0-ffffff?style=flat-square&labelColor=0d0d12" alt="Windows 0.3.0" />
   </a>
-  <a href="https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.1">
-    <img src="https://img.shields.io/badge/Android-0.3.1-ffffff?style=flat-square&labelColor=0d0d12" alt="Android 0.3.1" />
+  <a href="https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.2">
+    <img src="https://img.shields.io/badge/Android-0.3.2-ffffff?style=flat-square&labelColor=0d0d12" alt="Android 0.3.2" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/license-Apache%202.0-a1a1aa?style=flat-square&labelColor=0d0d12" alt="Apache 2.0 License" />
@@ -81,14 +81,14 @@
 
 ### Download Releases
 - **Windows (`v0.3.0`):** [Eclune-Setup-0.3.0.exe](https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.0) (with `latest.yml`, `.blockmap`, and `SHA256SUMS.txt`).
-- **Android (`v0.3.1`):** [Eclune-Android-0.3.1.apk](https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.1) (`versionCode 9`, production-signed).
+- **Android (`v0.3.2`):** [Eclune-Android-0.3.2.apk](https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.2) (`versionCode 10`, production-signed).
 
 > **Important Eclune Update — One-Time Android Migration (from `v0.2.x`):**  
-> Eclune has upgraded to a permanent, secure production signing key (`CN=Eclune Music, O=Eclune, C=IN`). A **one-time reinstall** is required for users running `v0.2.x` (future `v0.3.2+` updates will work normally in place):
+> Eclune has upgraded to a permanent, secure production signing key (`CN=Eclune Music, O=Eclune, C=IN`). A **one-time reinstall** is required for users running `v0.2.x` (users on `v0.3.0+` update normally in place):
 > 1. Open **Settings > Backup & Restore > Export Backup** and save to **Downloads**.
 > 2. Verify the backup file was saved successfully (includes playlists, Liked Songs, Listening Insights, history, settings, and lyrics offsets; app-private downloaded audio caches must be re-downloaded).
-> 3. Download **[Eclune-Android-0.3.1.apk](https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.1)**.
-> 4. Uninstall the old `v0.2.x` Eclune app, then install `Eclune-Android-0.3.1.apk`.
+> 3. Download **[Eclune-Android-0.3.2.apk](https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.2)**.
+> 4. Uninstall the old `v0.2.x` Eclune app, then install `Eclune-Android-0.3.2.apk`.
 > 5. Import your saved backup via **Settings > Backup & Restore**.
 >
 > *Do not tap Retry Download on a signing-mismatch error — repeatedly downloading the APK will not resolve the certificate change.*
