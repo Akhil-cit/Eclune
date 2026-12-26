@@ -160,4 +160,8 @@ export function restoreBackupPayload(
       }
     }
   }
+
+  void import('@/stores/onRepeatStore').then(({ useOnRepeatStore }) => {
+    void useOnRepeatStore.getState().evaluateAndRefresh(true);
+  });
 }

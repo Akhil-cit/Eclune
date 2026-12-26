@@ -65,22 +65,30 @@ export function calculateLayout(
       ? options.activeIndex
       : Math.floor(count / 2);
 
-  const paddingX = options.padding ?? Math.max(96, width * 0.095);
-  const marginTop = options.marginTop ?? Math.max(125, height * 0.15);
-  const marginBottom = options.marginBottom ?? Math.max(115, height * 0.14);
-  const scaleFactor = Math.min(1, Math.min(width, height) / 720);
-  const minDist = (options.minDistance ?? 118) * Math.max(0.68, scaleFactor);
-  const maxDist = (options.maxDistance ?? 320) * Math.max(0.72, scaleFactor);
-  const iterations = options.iterations ?? 65;
+  const paddingX = options.padding ?? Math.max(88, width * 0.075);
+  const marginTop = options.marginTop ?? Math.max(122, height * 0.145);
+  const marginBottom = options.marginBottom ?? Math.max(132, height * 0.155);
+  const usableW = Math.max(220, width - paddingX * 2);
+  const usableH = Math.max(180, height - marginTop - marginBottom);
+  const scaleFactor = Math.max(0.72, Math.min(1.28, Math.min(width, height) / 680));
+  const minDist = options.minDistance
+    ? options.minDistance * Math.max(0.68, Math.min(1.25, scaleFactor))
+    : clamp(Math.min(usableW, usableH) * 0.24, 96, 210);
+  const maxDistX = usableW * 0.42;
+  const maxDistY = usableH * 0.41;
+  const maxDist = options.maxDistance
+    ? Math.max(options.maxDistance * Math.max(0.72, scaleFactor), Math.min(maxDistX, maxDistY * 1.4))
+    : Math.max(minDist + 70, Math.min(maxDistX, maxDistY * 1.45));
+  const iterations = options.iterations ?? 70;
   const fontFamily =
     options.fontFamily ??
     'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Tamil", "Nirmala UI", "Latha", sans-serif';
 
   const rand = createSeededRandom(options.seed ?? hashWords(words));
 
-  // Scale active font size down slightly for very long phrases or narrow viewports
+  // Scale active font size smoothly up on fullscreen displays while staying compact for long words
   const longestWord = words.reduce((max, w) => Math.max(max, w.length), 0);
-  const baseActiveFont = Math.round(36 * Math.max(0.72, Math.min(1.05, scaleFactor)));
+  const baseActiveFont = Math.round(clamp(36 * scaleFactor, 26, 46));
   const activeFontSize =
     longestWord > 14 ? Math.max(24, Math.round(baseActiveFont * 0.78)) : baseActiveFont;
 
@@ -127,15 +135,14 @@ export function calculateLayout(
     } else {
       const t = count > 2 ? spiralIndex / (count - 1) : 0.5;
       const angle = baseAngleOffset + spiralIndex * GOLDEN_ANGLE + (rand() - 0.5) * 0.35;
-      // Vary radius between minDist and maxDist
-      const radius = minDist + (maxDist - minDist) * (0.25 + 0.75 * Math.sqrt(t)) + (rand() - 0.5) * 28;
-      // Slightly wider horizontal spread for widescreen aspect ratios
-      const aspectX = width > height ? Math.min(1.35, width / height * 0.85) : 1;
-      const aspectY = height > width ? Math.min(1.25, height / width * 0.85) : 0.88;
+      // Elliptical spread scaled to the actual usable display area (widescreen fills width naturally)
+      const radialFrac = 0.36 + 0.64 * Math.sqrt(t);
+      const radiusX = clamp(maxDistX * radialFrac + (rand() - 0.5) * 38, minDist * 0.85, maxDistX);
+      const radiusY = clamp(maxDistY * radialFrac + (rand() - 0.5) * 28, minDist * 0.72, maxDistY);
 
       positions[i] = {
-        x: centerX + Math.cos(angle) * radius * aspectX,
-        y: centerY + Math.sin(angle) * radius * aspectY,
+        x: centerX + Math.cos(angle) * radiusX,
+        y: centerY + Math.sin(angle) * radiusY,
         width: boxes[i].width,
         height: boxes[i].height,
       };
@@ -162,8 +169,8 @@ export function calculateLayout(
         const distSq = dx * dx + dy * dy;
         const dist = Math.sqrt(distSq) || 0.01;
 
-        const minSepX = (a.width + b.width) * 0.5 + 18;
-        const minSepY = (a.height + b.height) * 0.5 + 16;
+        const minSepX = (a.width + b.width) * 0.5 + 26;
+        const minSepY = (a.height + b.height) * 0.5 + 22;
 
         const overlapX = minSepX - Math.abs(dx);
         const overlapY = minSepY - Math.abs(dy);
@@ -201,13 +208,13 @@ export function calculateLayout(
         // Keep active word anchored near center
         fx[i] += dx * 0.14;
         fy[i] += dy * 0.14;
-      } else if (dist > maxDist * 1.15) {
-        fx[i] += (dx / dist) * (dist - maxDist * 1.15) * 0.08;
-        fy[i] += (dy / dist) * (dist - maxDist * 1.15) * 0.08;
+      } else if (dist > maxDist * 1.35) {
+        fx[i] += (dx / dist) * (dist - maxDist * 1.35) * 0.06;
+        fy[i] += (dy / dist) * (dist - maxDist * 1.35) * 0.06;
       } else {
-        // Very subtle cohesive pull
-        fx[i] += dx * 0.012;
-        fy[i] += dy * 0.012;
+        // Gentle pull preserves expansive spread across fullscreen viewports
+        fx[i] += dx * 0.004;
+        fy[i] += dy * 0.004;
       }
     }
 

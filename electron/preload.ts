@@ -187,6 +187,12 @@ const electronAPI = {
     ipcRenderer.on('sync:rooms-updated', handler);
     return () => ipcRenderer.removeListener('sync:rooms-updated', handler);
   },
+  consumePendingSyncInvite: () => ipcRenderer.invoke('sync:consumePendingInvite') as Promise<string | null>,
+  onSyncDeepLink: (cb: (url: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, url: string) => cb(url);
+    ipcRenderer.on('sync:deepLink', handler);
+    return () => ipcRenderer.removeListener('sync:deepLink', handler);
+  },
 
   // Updates
   getUpdateState: () => ipcRenderer.invoke('update:getState'),

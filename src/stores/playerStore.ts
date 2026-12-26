@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { lookupLyrics } from '../services/lyrics/providers';
 import { lyricSyncEngine } from '../services/lyrics/sync';
-import { readListeningHistory, rankOnRepeatTracks } from '../services/history/listeningHistory';
+import { rankOnRepeatTracks } from '../services/history/onRepeatEngine';
+import { useAnalyticsStore } from './analyticsStore';
 import { buildSmartMixQueue, getPlaylistRecommendations, summarizeMixContext } from '../services/music/recommendationService';
 import type { RepeatMode, ResolvedStream, SyncedLyrics, Track } from '../services/music/types';
 import { playbackEngine, type PlaybackStatus } from '../services/playback/engine';
@@ -104,16 +105,30 @@ function saveLyricsOffset(trackId: string, offsetMs: number): void {
 }
 
 let syncTransportSender: ((msg: { type: string; [k: string]: unknown }) => void) | null = null;
+let syncPlayInterceptor: ((track: Track) => boolean) | null = null;
 let suppressSyncBroadcast = false;
 
 export function registerSyncTransportSender(fn: (msg: { type: string; [k: string]: unknown }) => void) {
   syncTransportSender = fn;
 }
 
+export function registerSyncPlayInterceptor(fn: (track: Track) => boolean) {
+  syncPlayInterceptor = fn;
+}
+
 export function withSuppressedSyncBroadcast(fn: () => void) {
   suppressSyncBroadcast = true;
   try {
     fn();
+  } finally {
+    suppressSyncBroadcast = false;
+  }
+}
+
+export async function withSuppressedSyncBroadcastAsync<T>(fn: () => Promise<T>): Promise<T> {
+  suppressSyncBroadcast = true;
+  try {
+    return await fn();
   } finally {
     suppressSyncBroadcast = false;
   }
@@ -145,6 +160,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   play: async (track?: Track) => {
     set({ error: null });
+    if (track && !suppressSyncBroadcast && syncPlayInterceptor?.(track)) {
+      return;
+    }
     await playbackEngine.play(track);
   },
 
@@ -324,12 +342,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   refreshSmartMix: async () => {
-    const history = await readListeningHistory().catch(() => ({
-      records: {},
-      onRepeatIds: [],
-      onRepeatUpdatedAt: 0,
-    }));
-    const onRepeatSeeds = rankOnRepeatTracks(history.records, Date.now(), 10);
+    const events = useAnalyticsStore.getState().events;
+    const onRepeatSeeds = rankOnRepeatTracks(events, Date.now(), 10);
     const lib = useLibraryStore.getState();
     const fallbackSeeds = [...lib.recentlyPlayed, ...lib.favorites].filter(
       (t) => t.availability !== 'metadata'

@@ -419,7 +419,6 @@ export class MusicProviderManager implements ProviderHealthMonitor {
     this.registerProvider(commonsProvider, false, 4);
     this.registerProvider(this.jiosaavnProvider, true, 5);
     this.registerResolver(this.localProvider);
-    this.registerResolver(this.tracksProvider);
     this.registerResolver(commonsProvider);
     this.registerResolver(this.jiosaavnProvider);
     this.activeProviderName = this.tracksProvider.name;
@@ -842,7 +841,8 @@ export class MusicProviderManager implements ProviderHealthMonitor {
         .filter((h) => h.enabled && this.resolvers.has(h.id) && !sources.some((s) => s.provider === h.id))
         .map((h) => h.id);
       if (ids.length) {
-        const matches = await this.searchAll(track.title, { providers: ids });
+        const query = `${track.title} ${track.artist || ''}`.trim();
+        const matches = await this.searchAll(query, { providers: ids });
         for (const match of matches.tracks.filter((t) => sameRecording(track, t))) {
           for (const candidate of this.fullSources(match)) {
             if (!sources.some((s) => s.provider === candidate.provider && s.trackId === candidate.trackId)) {

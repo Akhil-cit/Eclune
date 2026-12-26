@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   FileUp,
   Link2,
-  Loader2,
   Music,
   RefreshCw,
   Replace,
@@ -14,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import { EcluneMoonLoader } from '@/components/ui/EcluneMoonLoader';
 import { musicProviderManager } from '@/services/music/provider';
 import type { Track } from '@/services/music/types';
 import { useImportStore } from '@/stores/importStore';
@@ -216,7 +216,7 @@ export function ImportDialog() {
               >
                 {phase === 'fetching' ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <EcluneMoonLoader loading size="inline" />
                     Fetching...
                   </>
                 ) : (
@@ -477,7 +477,7 @@ export function ImportDialog() {
                       )}
                       {entry.status === 'matching' && (
                         <span className="inline-flex items-center gap-1 text-white/70">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <EcluneMoonLoader loading size="inline" />
                           Matching
                         </span>
                       )}

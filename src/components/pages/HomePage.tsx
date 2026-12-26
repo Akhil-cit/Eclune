@@ -33,6 +33,7 @@ import type { Track } from '@/services/music/types';
 import { useImportStore } from '@/stores/importStore';
 import { useLibraryStore } from '@/stores/libraryStore';
 import { useOnRepeatStore } from '@/stores/onRepeatStore';
+import { OnRepeatArtwork } from '@/components/common/OnRepeatArtwork';
 import { usePlayerStore } from '@/stores/playerStore';
 import { useProviderStore } from '@/stores/providerStore';
 import { useRecommendationStore } from '@/stores/recommendationStore';
@@ -106,6 +107,7 @@ export function HomePage() {
 
   const openImportDialog = useImportStore((s) => s.openDialog);
   const onRepeatTracks = useOnRepeatStore((s) => s.onRepeatTracks);
+  const onRepeatEligible = useOnRepeatStore((s) => s.eligible);
 
   const recentPlaylists = useMemo(() => {
     const items = [...playlists]
@@ -444,22 +446,13 @@ export function HomePage() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
-                {onRepeatTracks.length > 0 && (
+                {onRepeatEligible && onRepeatTracks.length > 0 && (
                   <div
                     onClick={() => navigate('/playlist/on-repeat')}
                     className="group rounded-2xl p-3 bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.07] transition-all cursor-pointer"
                   >
                     <div className="relative w-full aspect-square rounded-xl bg-white/5 overflow-hidden mb-2.5 flex items-center justify-center">
-                      {onRepeatTracks[0]?.cover ? (
-                        <img
-                          src={onRepeatTracks[0].cover}
-                          alt="On Repeat"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <Repeat className="w-8 h-8 text-indigo-400" />
-                      )}
+                      <OnRepeatArtwork size={160} className="w-full h-full" />
                       <button
                         type="button"
                         onClick={(e) => {

@@ -177,10 +177,55 @@ export class JioSaavnProvider implements IMusicProvider, FullTrackPlaybackResolv
     }
     const url = new URL(JIOSAAVN_API);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+    const href = url.toString();
+
+    const electronFetch =
+      typeof window !== 'undefined'
+        ? (window as unknown as {
+            electronAPI?: {
+              fetchUrl?: (opts: {
+                url: string;
+                method?: 'GET' | 'POST';
+                headers?: Record<string, string>;
+                timeoutMs?: number;
+              }) => Promise<{ ok: boolean; status: number; headers: Record<string, string>; text: string }>;
+            };
+          }).electronAPI?.fetchUrl
+        : undefined;
+
+    if (electronFetch) {
+      const res = await electronFetch({
+        url: href,
+        method: 'GET',
+        headers: {
+          ...DEFAULT_HEADERS,
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        },
+        timeoutMs: timeout,
+      });
+      if (res.status === 429) {
+        const retryAfter = Number(res.headers?.['retry-after']);
+        const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 30_000;
+        this.cooldownUntil = Date.now() + waitMs;
+        throw new Error(`JioSaavn rate-limited (HTTP 429). Cooling down for ${Math.ceil(waitMs / 1000)}s.`);
+      }
+      if (!res.ok) {
+        console.warn(`[JioSaavn] HTTP ${res.status} for ${params.__call ?? href}`);
+        return null;
+      }
+      try {
+        return JSON.parse(res.text) as T;
+      } catch (err) {
+        console.warn('[JioSaavn] Invalid JSON response for', params.__call, err);
+        return null;
+      }
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
-      const res = await fetch(url.toString(), { headers: DEFAULT_HEADERS, signal: controller.signal });
+      const res = await fetch(href, { headers: DEFAULT_HEADERS, signal: controller.signal });
       if (res.status === 429) {
         const retryAfter = Number(res.headers.get('retry-after'));
         const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 30_000;
@@ -188,7 +233,8 @@ export class JioSaavnProvider implements IMusicProvider, FullTrackPlaybackResolv
         throw new Error(`JioSaavn rate-limited (HTTP 429). Cooling down for ${Math.ceil(waitMs / 1000)}s.`);
       }
       if (!res.ok) return null;
-      return (await res.json()) as T;
+      const text = await res.text();
+      return JSON.parse(text) as T;
     } finally {
       clearTimeout(timer);
     }

@@ -535,17 +535,19 @@ export async function getDiscoverPlaylistById(
     };
   }
 
-  if (id === 'chart:top-150-hits') {
+  if (id === 'chart:top-150-hits' || id === 'chart:top-100') {
     const tracks = await getTop150Hits();
+    const is100 = id === 'chart:top-100';
+    const list = is100 ? tracks.slice(0, 100) : tracks;
     return {
       id,
-      title: 'Top 150 Hits',
-      description: 'Ranked 150-track global & regional chart feed.',
-      cover: tracks.find((t) => t.cover)?.cover ?? '',
-      creator: 'Nocturne Charts',
-      trackCount: tracks.length,
+      title: is100 ? 'Top 100 Hits' : 'Top 150 Hits',
+      description: 'Ranked global & regional chart feed.',
+      cover: list.find((t) => t.cover)?.cover ?? '',
+      creator: 'Eclune Charts',
+      trackCount: list.length,
       provider: 'charts',
-      tracks,
+      tracks: list,
     };
   }
 
@@ -557,7 +559,7 @@ export async function getDiscoverPlaylistById(
       title: `Trending in ${langCfg.language}`,
       description: `Popular ${langCfg.language} tracks updated on a 30-minute discovery refresh.`,
       cover: tracks.find((t) => t.cover)?.cover ?? '',
-      creator: 'Nocturne Discovery',
+      creator: 'Eclune Discovery',
       trackCount: tracks.length,
       provider: 'discovery',
       tracks,

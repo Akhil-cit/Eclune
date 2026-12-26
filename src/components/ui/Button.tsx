@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
+import { EcluneMoonLoader } from './EcluneMoonLoader';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'icon';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -54,7 +54,7 @@ export function Button({
       className={`inline-flex items-center justify-center transition-all duration-150 select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 disabled:opacity-45 disabled:pointer-events-none ${variantClasses[variant]} ${sizing} ${className}`}
       {...props}
     >
-      {loading && <Loader2 className="h-4 w-4 animate-spin shrink-0" />}
+      {loading && <EcluneMoonLoader loading size="inline" />}
       {children}
     </button>
   );

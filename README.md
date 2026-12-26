@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  A minimalist, local-first cross-platform music player with synchronized lyrics, genre-aware Smart Mix discovery, and LAN Music Sync for Windows and Android.
+  A minimalist, local-first cross-platform music player with synchronized lyrics, Music Sync (Worldwide & Local Wi-Fi), Listening Insights, and unified design for Windows and Android.
 </p>
 
 <p align="center">
   <a href="https://github.com/Akhil-cit/Eclune/releases">
-    <img src="https://img.shields.io/badge/version-0.2.0-10b981?style=flat-square" alt="Version 0.2.0" />
+    <img src="https://img.shields.io/badge/version-0.3.0-ffffff?style=flat-square&labelColor=0d0d12" alt="Version 0.3.0" />
   </a>
   <a href="https://github.com/Akhil-cit/Eclune/releases">
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-6366f1?style=flat-square" alt="Platforms" />
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-d4d4d8?style=flat-square&labelColor=0d0d12" alt="Platforms" />
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/badge/license-Apache%202.0-white?style=flat-square" alt="Apache 2.0 License" />
+    <img src="https://img.shields.io/badge/license-Apache%202.0-a1a1aa?style=flat-square&labelColor=0d0d12" alt="Apache 2.0 License" />
   </a>
 </p>
 
@@ -32,32 +32,32 @@
 
 ## Implemented Features
 
-### Playback & Audio Engine
-- **Universal Search & Discovery**: Multi-provider search (`Tracks`, `JioSaavn`, `iTunes`, `Local Files`, `Wikimedia Commons`) with canonical track fingerprinting (`stripLatinDiacritics`, ±3s duration-bucket deduplication) and full-track preference (`Full tracks only` filter).
-- **Genre-Based Smart Mix**: Contextual weighted recommendation model (Genre 35%, Mood 20%, Artist 15%, Language 15%, Listening Preference 10%, Diversity 5%) with automatic weight redistribution when metadata is absent, skipped-track filtering, and artist-cooldown spacing.
-- **Floating Mini Player (Desktop)**: Compact always-on-top window with playback controls.
-- **Background Playback & Media Controls**: OS media session integration on Windows and native foreground playback service on Android.
+### Playback & Discovery
+- **Universal Search & Category Discovery**: Multi-provider search (`Tracks`, `JioSaavn`, `iTunes`, `Local Files`, `Wikimedia Commons`) with canonical track deduplication and dedicated Browse Category discovery pages.
+- **Cross-Provider Playback Resolution**: Automatic resolution of metadata-only catalog results (`tracks:*`, `itunes:*`) to authorized playable recordings.
+- **Floating Mini Player (Desktop)** & **Background Playback / OS Media Controls** on Windows and Android.
+- **Branded Lunar Loading Experience**: Responsive crescent-moon loading indicator across asynchronous views and actions.
 
 ### Synchronized Lyrics & Visualizations
-- **LRCLIB & Plain-Lyrics Fallback**: Strict duration-gated LRC lookup (`[offset:±ms]`, `.xxx` and `:xxx` timestamps, lookahead sync) plus Tamil/Unicode script-aware lookup.
-- **Lyrics Translation & Calibration**: Toggleable translations and `-5.0s` to `+5.0s` per-track offset calibration.
-- **Visualizations**: Normal Mode, Immersive Constellation Stage, Cinematic Lyrics, Glow Rain, and album-derived dynamic backgrounds.
+- **LRCLIB & Plain-Lyrics Fallback**: Strict duration-gated LRC lookup plus Unicode/multilingual support.
+- **English Lyrics Translation & Offset Calibration**: One-tap English translation with a single status indicator and per-track `-5.0s` to `+5.0s` offset adjustment.
+- **Visualization Modes**: Constellation (expanded spatial layout), Floating, Karaoke, Minimal, Brat, Glow Rain Drop, Messages, Particle, Wave, and Spotify-style scrolling lyrics.
 
 ### Library, Queue & Insights
-- **Library & Playlists**: Custom playlists, Liked Songs, Recently Played, virtualized track tables for 850+ track libraries, and playlist importing (Spotify, Apple Music, YouTube/YT Music, JioSaavn, M3U/CSV/JSON).
-- **Queue Management**: Separated **Now Playing** and **Up Next**, individual track removal, Clear Queue (preserving active playback), drag-and-drop / up-down reordering, multi-select Edit Mode, and interactive fast-scroll thumb (`FastScrollBar`) on Android.
-- **Eclune Insights**: Local listening analytics and `Eclune Wrapped` summaries.
+- **Library & Playlists**: Custom playlists, Liked Songs, personalized **On Repeat** playlists, virtualized track lists, and playlist importing (Spotify, Apple Music, YouTube/YT Music, JioSaavn, M3U/CSV/JSON).
+- **Queue Management**: Separated **Now Playing** and **Up Next**, individual removal, Clear Queue (preserving active playback), reordering, and interactive fast scrolling on Android.
+- **Listening Insights**: Local analytics and `Eclune Wrapped` summaries.
 - **Backup & Restore**: Local `.eclune-backup` export and backward-compatible `.nocturne-backup` / `.json` import.
 
-### Eclune Music Sync (Local LAN)
-- **LAN Discovery & Code-Only Joining**: UDP broadcast discovery (`47822`) and 6-character room codes over embedded WebSocket (`47821`).
-- **Verified Cross-Platform Capabilities**:
-  - Windows-hosted and Android-hosted rooms with synchronized participant lists (`CONNECTED USERS`).
-  - Shared track metadata, Pause/Resume/Seek propagation, monotonic-clock `SYNC_HEARTBEAT` drift correction, and bidirectional room Chat.
-  - Authoritative server-side `Host Only` / `Queue Requests` permission enforcement.
-- **Known Limitations**:
-  - **Local LAN Only**: Worldwide internet relay is not implemented; devices must share a local subnet with Windows Firewall permitting TCP `47821` on `Private` networks.
-  - **External Streaming in Isolated Test Profiles**: External streaming APIs may return HTTP `403` in unauthenticated/isolated test profiles; controlled local WAV fixtures are used for automated cross-platform playback verification.
+### Eclune Music Sync (Worldwide & Local Wi-Fi)
+- **Worldwide Sync**: Internet-wide room coordination powered by Cloudflare Workers and SQLite-backed Durable Objects with WebSocket Hibernation, room-level isolation, and zero audio streaming through the server.
+- **Local Wi-Fi Sync**: LAN room discovery and embedded WebSocket hosting for same-network sessions.
+- **QR Code Invitations & Deep Links**: Generate and scan `eclune://sync/join` QR codes locally (no third-party QR generators).
+- **Global Shared Playback**: While in a room, playback selections from Home, Search, Library, Playlists, Albums, Artists, Queue, and Mini Player route through the shared room and enforce `Host Only`, `Collaborative`, and `Queue Requests` permissions server-side.
+- **Authoritative Queue & Lifecycle**: Automatic late-join playback synchronization, explicit `LEAVE` cleanup with host transfer, bounded 200-track shared room queue, manual local-only **Resync**, bidirectional chat, adaptive heartbeats (`25s` active / `50s` paused), and zero-SQLite-write transient telemetry.
+
+### In-App Updates
+- Automatic startup and manual update checks via GitHub Releases, dedicated Software Update screen, download progress tracking, and SHA-256 checksum verification.
 
 ---
 
@@ -80,7 +80,9 @@
 ## Getting Started
 
 ### Download Releases
-Prebuilt Windows (`Eclune Setup 0.2.0.exe`, `Eclune.exe`) and Android (`Eclune-0.2.0.apk`) builds are published on the [GitHub Releases](https://github.com/Akhil-cit/Eclune/releases) page.
+Prebuilt Windows installers (`Eclune.Setup.0.3.0.exe` with `latest.yml` and `.blockmap`) and checksums (`SHA256SUMS.txt`) are published on the [GitHub Releases](https://github.com/Akhil-cit/Eclune/releases) page.
+
+> **Android Release Status (`v0.3.0`):** Publication of the Android APK for `v0.3.0` is held pending production signing-key migration and Google Play Protect review (see [docs/SECURITY_AUDIT_ANDROID_PLAY_PROTECT.md](docs/SECURITY_AUDIT_ANDROID_PLAY_PROTECT.md)). Windows `v0.3.0` is released independently.
 
 ### Build from Source (Desktop)
 ```bash
@@ -90,19 +92,24 @@ npm install
 npm run electron:dev
 ```
 
-To build production artifacts:
+Production build:
 ```bash
 npx tsc --noEmit
 npx vite build
 npx electron-builder --win
 ```
 
-### Upgrading from Nocturne
-- **Windows**: On first launch, Eclune automatically copies `nocturne-storage.json` from `%APPDATA%\Nocturne\` into `eclune-storage.json` while preserving existing `localStorage` data.
-- **Android**: `Eclune-0.2.0.apk` retains the `com.nocturne.music` internal package identity so installing over an existing build preserves all playlists, Liked Songs, and listening history.
+### Upgrading from Earlier Versions
+- **Windows**: Preserves existing user data, playlists, Liked Songs, and settings automatically.
+- **Android**: Existing releases retain the `com.nocturne.music` package ID for data preservation.
 
 ---
 
-## Privacy & License
-- **Local-First**: All user libraries, playlists, listening stats, and backups stay on your device. No telemetry or tracking servers are used.
-- **License**: Licensed under the [Apache License 2.0](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for open-source acknowledgements.
+## Privacy & Security
+- **Local-First Storage**: Playlists, Liked Songs, Listening Insights, settings, and backups are stored locally on your device. No account or advertising tracker is required.
+- **Network Requests**: When using online discovery, lyrics, translation, updates, or Worldwide Sync, requests are sent directly to the respective music metadata/streaming providers, LRCLIB, translation APIs, GitHub Releases (update checks), and the Eclune Sync coordination server (room state, track metadata, chat, and clock-sync pings only — never audio files or stream URLs).
+- **Camera Permission (Android)**: Requested only when opening the QR code room scanner.
+- **In-App Updater**: Downloads updates exclusively over HTTPS from `github.com/Akhil-cit/Eclune/releases`, verifies integrity, and requires explicit user confirmation before installation.
+
+## License
+Licensed under the [Apache License 2.0](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for open-source acknowledgements.

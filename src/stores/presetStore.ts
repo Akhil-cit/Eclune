@@ -100,7 +100,7 @@ export const BUILTIN_PRESETS: VisualizationPreset[] = [
     id: 'builtin:dark-academia',
     name: 'Dark Academia',
     builtIn: true,
-    visualizationMode: 'cinematic',
+    visualizationMode: 'constellation',
     backgroundMode: 'fog',
     palette: ['#d97706', '#b45309', '#78350f'],
     fontFamily: SERIF_ACADEMIA,

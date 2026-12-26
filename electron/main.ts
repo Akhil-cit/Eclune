@@ -27,6 +27,7 @@ import {
   Menu,
   nativeImage,
   screen,
+  session,
   shell,
   Tray,
 } from 'electron';
@@ -83,6 +84,15 @@ function pngChunk(type: string, data: Buffer): Buffer {
   const crcBuf = Buffer.alloc(4);
   crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
   return Buffer.concat([len, typeBuf, data, crcBuf]);
+}
+
+function resolveAppIconPath(): string | undefined {
+  const candidates = [
+    join(process.env.DIST ?? '', 'favicon.png'),
+    join(__dirname, '../build/icon.png'),
+    join(__dirname, '../build/icon.ico'),
+  ];
+  return candidates.find((p) => p && existsSync(p));
 }
 
 function createNocturneTrayIconDataUrl(): string {
@@ -150,6 +160,59 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('com.eclune.app');
 }
 
+// ─── Deep-link & single-instance handling (eclune://sync/join?...) ────────────
+let pendingInviteUrl: string | null = null;
+
+function extractValidatedInviteUrl(argv: string[]): string | null {
+  for (const arg of argv) {
+    if (typeof arg === 'string' && /^eclune:\/\/sync\/join\?/i.test(arg.trim())) {
+      const candidate = arg.trim();
+      if (candidate.length <= 256) return candidate;
+    }
+  }
+  return null;
+}
+
+function forwardDeepLinkToRenderer(url: string): void {
+  const clean = url.trim();
+  if (!/^eclune:\/\/sync\/join\?/i.test(clean) || clean.length > 256) return;
+  pendingInviteUrl = clean;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+    mainWindow.webContents.send('sync:deepLink', clean);
+  }
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine) => {
+    const invite = extractValidatedInviteUrl(commandLine);
+    if (invite) {
+      forwardDeepLinkToRenderer(invite);
+    } else if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
+
+if (process.defaultApp && process.argv.length >= 2) {
+  app.setAsDefaultProtocolClient('eclune', process.execPath, [resolve(process.argv[1])]);
+} else {
+  app.setAsDefaultProtocolClient('eclune');
+}
+
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  forwardDeepLinkToRenderer(url);
+});
+
+const coldStartInvite = extractValidatedInviteUrl(process.argv);
+if (coldStartInvite) pendingInviteUrl = coldStartInvite;
+
 function createPngNativeImage(
   size: number,
   pixel: (x: number, y: number) => [number, number, number, number]
@@ -182,6 +245,11 @@ function createPngNativeImage(
 }
 
 function getNocturneIcon(): Electron.NativeImage {
+  const iconPath = resolveAppIconPath();
+  if (iconPath) {
+    const img = nativeImage.createFromPath(iconPath);
+    if (!img.isEmpty()) return img;
+  }
   return createPngNativeImage(32, (x, y) => {
     const dx = x - 15.5;
     const dy = y - 15.5;
@@ -695,6 +763,22 @@ app.on('web-contents-created', (_event, contents) => {
 });
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
+  // Narrowly scoped permission handler: allow camera (media) only for the main Eclune frame
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    if (permission === 'media' && mainWindow && !mainWindow.isDestroyed() && webContents.id === mainWindow.webContents.id) {
+      callback(true);
+      return;
+    }
+    callback(false);
+  });
+
+  ipcMain.handle('sync:consumePendingInvite', () => {
+    const url = pendingInviteUrl;
+    pendingInviteUrl = null;
+    return url;
+  });
+
   initDesktopCrashReporting((summary) => {
     writeMainLog('ERROR', 'main', `Renderer crash detected: ${summary.reason}`);
   });

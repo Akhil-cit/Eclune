@@ -18,6 +18,7 @@ import Button from '@/components/ui/Button';
 import { useImportStore } from '@/stores/importStore';
 import { useLibraryStore, type Playlist } from '@/stores/libraryStore';
 import { useOnRepeatStore } from '@/stores/onRepeatStore';
+import { OnRepeatArtwork } from '@/components/common/OnRepeatArtwork';
 import { usePlayerStore } from '@/stores/playerStore';
 
 type LibraryFilter =
@@ -56,6 +57,7 @@ export function LibraryPage() {
 
   const openImportDialog = useImportStore((s) => s.openDialog);
   const onRepeatTracks = useOnRepeatStore((s) => s.onRepeatTracks);
+  const onRepeatEligible = useOnRepeatStore((s) => s.eligible);
   const setQueue = usePlayerStore((s) => s.setQueue);
   const play = usePlayerStore((s) => s.play);
 
@@ -69,13 +71,13 @@ export function LibraryPage() {
   const items = useMemo<LibraryCardItem[]>(() => {
     const list: LibraryCardItem[] = [];
 
-    if (filter === 'all' || filter === 'playlists') {
+    if ((filter === 'all' || filter === 'playlists') && onRepeatEligible && onRepeatTracks.length > 0) {
       list.push({
         id: 'on-repeat',
         title: 'On Repeat',
-        subtitle: 'Auto-updated · Based on your listening',
+        subtitle: 'Made for You',
         trackCount: onRepeatTracks.length,
-        cover: onRepeatTracks.find((t) => t.cover)?.cover,
+        cover: undefined,
         kind: 'on-repeat',
         createdAt: Number.MAX_SAFE_INTEGER,
         lastPlayedAt: 0,
@@ -111,21 +113,6 @@ export function LibraryPage() {
         lastPlayedAt: 0,
         route: '/playlist/local',
         playableTracks: localTracks,
-      });
-    }
-
-    if (filter === 'all' || filter === 'recent') {
-      list.push({
-        id: 'recent',
-        title: 'Recently Played',
-        subtitle: 'Listening history',
-        trackCount: recentlyPlayed.length,
-        cover: recentlyPlayed.find((t) => t.cover)?.cover,
-        kind: 'recent',
-        createdAt: Number.MAX_SAFE_INTEGER - 3,
-        lastPlayedAt: recentlyPlayed.length > 0 ? Date.now() - 1 : 0,
-        route: '/playlist/recent',
-        playableTracks: recentlyPlayed,
       });
     }
 
@@ -192,7 +179,6 @@ export function LibraryPage() {
     { id: 'imported', label: 'Imported' },
     { id: 'local_playlists', label: 'Local Playlists' },
     { id: 'local_files', label: 'Local Files' },
-    { id: 'recent', label: 'Recently Played' },
   ];
 
   return (
@@ -324,7 +310,9 @@ export function LibraryPage() {
               className="group rounded-2xl p-3 bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.07] transition-all cursor-pointer"
             >
               <div className="relative w-full aspect-square rounded-xl bg-white/5 overflow-hidden mb-3 flex items-center justify-center">
-                {item.cover ? (
+                {item.kind === 'on-repeat' ? (
+                  <OnRepeatArtwork size={160} className="w-full h-full" />
+                ) : item.cover ? (
                   <img
                     src={item.cover}
                     alt={item.title}
@@ -372,7 +360,9 @@ export function LibraryPage() {
             >
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-11 h-11 rounded-lg bg-white/5 overflow-hidden shrink-0 flex items-center justify-center">
-                  {item.cover ? (
+                  {item.kind === 'on-repeat' ? (
+                    <OnRepeatArtwork size={44} className="w-full h-full" />
+                  ) : item.cover ? (
                     <img
                       src={item.cover}
                       alt={item.title}

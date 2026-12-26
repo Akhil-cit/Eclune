@@ -422,10 +422,7 @@ export function SearchPage() {
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => {
-                    saveRecentSearch(cat.query);
-                    setSearchQuery(cat.query);
-                  }}
+                  onClick={() => navigate(`/category/${cat.id}`)}
                   className={`relative overflow-hidden rounded-xl p-4 text-left bg-gradient-to-br ${cat.gradient} border border-white/10 hover:border-white/25 transition-all cursor-pointer group`}
                 >
                   <span className="text-sm font-semibold text-white group-hover:translate-x-0.5 transition-transform inline-block">

@@ -1,9 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#08080b"/>
-  <circle cx="256" cy="256" r="168" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
-  <!-- Eclipse Crescent -->
-  <path d="M294 120C214 120 150 184 150 264C150 344 214 408 294 408C327 408 357 397 381 378C337 387 290 367 265 325C240 283 245 230 278 193C302 166 337 152 372 155C350 133 323 120 294 120Z" fill="#ffffff"/>
-  <!-- Minimal Sound Wave Arcs -->
-  <path d="M332 214C348 230 356 248 356 264C356 280 348 298 332 314" stroke="#34d399" stroke-width="18" stroke-linecap="round"/>
-  <path d="M368 184C394 208 408 236 408 264C408 292 394 320 368 344" stroke="#818cf8" stroke-width="16" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" fill="none">
+  <rect width="108" height="108" rx="24" fill="#0D0D12"/>
+  <g transform="translate(9.432 10.8) scale(0.72)">
+    <path d="M68,28C50.3269,28 36,42.3269 36,60C36,77.6731 50.3269,92 68,92C75.5,92 82.4,89.4 87.8,85C75.2,84.2 65.2,73.7 65.2,60C65.2,46.3 75.2,35.8 87.8,35C82.4,30.6 75.5,28 68,28Z" fill="#FFFFFF"/>
+  </g>
 </svg>

@@ -16,7 +16,7 @@ const isMini = params.get('mini') === '1';
 if (!isOverlay && !isMini) {
   initRendererErrorHandlers();
   initSessionPersistence();
-  void import('@/services/history/listeningSessionIntegration');
+  // Listening Insights (analyticsStore) is the single source of truth for On Repeat
   void import('@/stores/analyticsStore').then((m) => m.initGlobalAnalytics());
 }
 

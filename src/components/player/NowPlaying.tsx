@@ -46,7 +46,6 @@ function formatTime(seconds: number): string {
 
 const vizModes: { id: VisualizationMode; label: string }[] = [
   { id: 'constellation', label: 'Constellation' },
-  { id: 'cinematic', label: 'Cinematic' },
   { id: 'floating', label: 'Floating' },
   { id: 'karaoke', label: 'Karaoke' },
   { id: 'minimal', label: 'Minimal' },

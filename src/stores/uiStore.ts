@@ -5,7 +5,6 @@ export type AppPage = 'home' | 'search' | 'library' | 'settings' | 'now-playing'
 
 export type VisualizationMode =
   | 'constellation'
-  | 'cinematic'
   | 'floating'
   | 'karaoke'
   | 'minimal'
@@ -89,7 +88,10 @@ export const useUIStore = create<UIState>((set) => ({
   setNowPlayingExpanded: (expanded) => set({ nowPlayingExpanded: expanded }),
   toggleNowPlaying: () =>
     set((state) => ({ nowPlayingExpanded: !state.nowPlayingExpanded })),
-  setVisualizationMode: (mode) => set({ visualizationMode: mode }),
+  setVisualizationMode: (mode) =>
+    set({
+      visualizationMode: (mode as string) === 'cinematic' ? 'constellation' : mode,
+    }),
   setBackgroundMode: (mode) => set({ backgroundMode: mode }),
   setImmersiveMode: (immersive) => set({ immersiveMode: immersive }),
   toggleImmersiveMode: () =>

@@ -56,71 +56,7 @@ function useActiveLyricsData() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 1. CINEMATIC MODE                                                          */
-/* -------------------------------------------------------------------------- */
-export const CinematicLyricsMode: React.FC<LyricsModeProps> = ({
-  accentColor = '#a5b4fc',
-}) => {
-  const { lines, currentLyricLine, currentLyricWord, words, fontFamily, currentTrack } =
-    useActiveLyricsData();
-
-  if (lines.length === 0) {
-    return (
-      <div className="flex h-full w-full items-center justify-center px-8 text-center">
-        <p className="text-2xl font-light tracking-wide text-white/45" style={{ fontFamily }}>
-          {currentTrack ? `${currentTrack.title} — ${currentTrack.artist}` : 'No lyrics loaded'}
-        </p>
-      </div>
-    );
-  }
-
-  const prevLine = currentLyricLine > 0 ? lines[currentLyricLine - 1] : null;
-  const nextLine1 = currentLyricLine + 1 < lines.length ? lines[currentLyricLine + 1] : null;
-  const nextLine2 = currentLyricLine + 2 < lines.length ? lines[currentLyricLine + 2] : null;
-
-  return (
-    <div
-      className="flex h-full w-full flex-col items-center justify-center gap-7 px-10 text-center select-none"
-      style={{ fontFamily }}
-    >
-      <p className="max-w-3xl text-xl font-normal text-white/25 transition-all duration-500">
-        {prevLine?.text ?? '\u00A0'}
-      </p>
-
-      <div className="flex max-w-4xl flex-wrap items-center justify-center gap-x-3.5 gap-y-2">
-        {words.map((word, idx) => {
-          const isActive = idx === currentLyricWord;
-          const isPast = currentLyricWord >= 0 && idx < currentLyricWord;
-          return (
-            <span
-              key={`${currentLyricLine}-${idx}-${word.text}`}
-              className="inline-block text-4xl font-semibold tracking-tight transition-all duration-300 md:text-5xl"
-              style={{
-                color: isActive ? '#ffffff' : isPast ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.34)',
-                transform: isActive ? 'scale(1.08)' : 'scale(1)',
-                textShadow: isActive ? `0 0 28px ${accentColor}` : 'none',
-              }}
-            >
-              {word.text}
-            </span>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-col items-center gap-3">
-        <p className="max-w-3xl text-xl font-normal text-white/40 transition-all duration-500">
-          {nextLine1?.text ?? '\u00A0'}
-        </p>
-        <p className="max-w-2xl text-base font-normal text-white/20 transition-all duration-500">
-          {nextLine2?.text ?? '\u00A0'}
-        </p>
-      </div>
-    </div>
-  );
-};
-
-/* -------------------------------------------------------------------------- */
-/* 2. FLOATING MODE                                                           */
+/* 1. FLOATING MODE                                                           */
 /* -------------------------------------------------------------------------- */
 export const FloatingLyricsMode: React.FC<LyricsModeProps> = ({
   accentColor = '#a5b4fc',
@@ -859,8 +795,6 @@ export function renderLyricsMode(
   accentColor?: string
 ): React.ReactNode {
   switch (mode) {
-    case 'cinematic':
-      return <CinematicLyricsMode accentColor={accentColor} />;
     case 'floating':
       return <FloatingLyricsMode accentColor={accentColor} />;
     case 'karaoke':

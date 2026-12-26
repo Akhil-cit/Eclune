@@ -116,6 +116,48 @@ export function rankOnRepeatTracks(
   return unique;
 }
 
+export function isOnRepeatEligible(
+  records: Record<string, TrackListeningRecord>,
+  nowMs = Date.now()
+): boolean {
+  let distinctListened = 0;
+  let distinctRepeated = 0;
+
+  for (const rec of Object.values(records)) {
+    if (!rec.track || rec.track.availability === 'metadata') continue;
+    const qualifyingPlays = Math.max(
+      rec.playCount || 0,
+      rec.events ? rec.events.filter((e) => !e.skipped).length : 0
+    );
+    if (qualifyingPlays >= 1) {
+      distinctListened += 1;
+    }
+    if (qualifyingPlays >= 2) {
+      distinctRepeated += 1;
+    }
+  }
+
+  if (distinctListened < 30 || distinctRepeated < 10) {
+    return false;
+  }
+
+  return rankOnRepeatTracks(records, nowMs).length > 0;
+}
+
+export function resolveOnRepeatTracksFromIds(
+  records: Record<string, TrackListeningRecord>,
+  ids: string[]
+): Track[] {
+  const tracks: Track[] = [];
+  for (const id of ids) {
+    const rec = records[id];
+    if (rec?.track && rec.track.availability !== 'metadata') {
+      tracks.push(rec.track);
+    }
+  }
+  return tracks;
+}
+
 export async function readListeningHistory(): Promise<PersistedListeningHistory> {
   try {
     if (typeof window !== 'undefined' && window.electronAPI?.storageGet) {

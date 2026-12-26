@@ -1,28 +1,29 @@
 import { create } from 'zustand';
 import type { Track } from '@/services/music/types';
-import {
-  applyListeningEventToRecords,
-  rankOnRepeatTracks,
-  readListeningHistory,
-  writeListeningHistory,
-  type TrackListeningRecord,
-} from '@/services/history/listeningHistory';
+import { isOnRepeatEligible, rankOnRepeatTracks } from '@/services/history/onRepeatEngine';
+import { useAnalyticsStore } from '@/stores/analyticsStore';
+
+const ON_REPEAT_KEY = 'eclune:on-repeat-v1';
+const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const ALGORITHM_VERSION = 2;
+
+interface PersistedOnRepeat {
+  trackIds: string[];
+  updatedAt: number;
+  eligible: boolean;
+  algorithmVersion: number;
+}
 
 export interface OnRepeatState {
-  records: Record<string, TrackListeningRecord>;
   onRepeatTracks: Track[];
+  eligible: boolean;
   updatedAt: number;
   hydrated: boolean;
 
   hydrate: () => Promise<void>;
-  recordListeningEvent: (params: {
-    track: Track;
-    listenSec: number;
-    meaningful: boolean;
-    completed: boolean;
-    skipped: boolean;
-  }) => Promise<void>;
+  evaluateAndRefresh: (force?: boolean) => Promise<void>;
   refreshOnRepeat: () => Promise<void>;
+  reset: () => Promise<void>;
   saveAsPlaylist: (
     createPlaylist: (
       name: string,
@@ -32,105 +33,128 @@ export interface OnRepeatState {
   ) => { id: string; name: string };
 }
 
+function readPersisted(): PersistedOnRepeat | null {
+  try {
+    const raw = localStorage.getItem(ON_REPEAT_KEY);
+    return raw ? (JSON.parse(raw) as PersistedOnRepeat) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePersisted(payload: PersistedOnRepeat): void {
+  try {
+    localStorage.setItem(ON_REPEAT_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore
+  }
+}
+
+function removePersisted(): void {
+  try {
+    localStorage.removeItem(ON_REPEAT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export const useOnRepeatStore = create<OnRepeatState>((set, get) => ({
-  records: {},
   onRepeatTracks: [],
+  eligible: false,
   updatedAt: 0,
   hydrated: false,
 
   hydrate: async () => {
     if (get().hydrated) return;
-    try {
-      const persisted = await readListeningHistory();
-      const cleanedRecords: Record<string, TrackListeningRecord> = {};
-      let removedSynthetic = false;
+    const persisted = readPersisted();
+    const events = useAnalyticsStore.getState().events;
+    const now = Date.now();
+    const eligible = isOnRepeatEligible(events, now);
 
-      for (const [id, rec] of Object.entries(persisted.records)) {
-        const isSynthetic =
-          id === 'test-onrepeat-a' ||
-          id === 'test-onrepeat-b' ||
-          (rec.track?.title === 'Most Repeated Song' && rec.track?.artist === 'Artist A') ||
-          (rec.track?.title === 'Less Repeated Song' && rec.track?.artist === 'Artist B');
-        if (isSynthetic) {
-          removedSynthetic = true;
-        } else {
-          cleanedRecords[id] = rec;
-        }
-      }
-
-      const ranked = rankOnRepeatTracks(cleanedRecords);
-      set({
-        records: cleanedRecords,
-        onRepeatTracks: ranked,
-        updatedAt: persisted.onRepeatUpdatedAt,
-        hydrated: true,
-      });
-
-      if (removedSynthetic) {
-        void writeListeningHistory({
-          records: cleanedRecords,
-          onRepeatIds: ranked.map((t) => t.id),
-          onRepeatUpdatedAt: Date.now(),
-        }).catch(() => undefined);
-      }
-    } catch {
-      set({ hydrated: true });
+    if (!eligible) {
+      set({ onRepeatTracks: [], eligible: false, updatedAt: 0, hydrated: true });
+      if (persisted?.trackIds?.length) removePersisted();
+      return;
     }
+
+    const isStale =
+      !persisted?.updatedAt ||
+      persisted.algorithmVersion !== ALGORITHM_VERSION ||
+      now - persisted.updatedAt >= REFRESH_INTERVAL_MS;
+    let tracks: Track[] = [];
+    let updatedAt = persisted?.updatedAt || 0;
+
+    if (!isStale && persisted?.trackIds?.length) {
+      const trackMap = new Map<string, Track>();
+      for (const ev of events) {
+        if (ev?.track?.id) trackMap.set(ev.track.id, ev.track);
+      }
+      tracks = persisted.trackIds
+        .map((id) => trackMap.get(id))
+        .filter((t): t is Track => Boolean(t && t.availability !== 'metadata'));
+    }
+
+    if (isStale || tracks.length === 0) {
+      tracks = rankOnRepeatTracks(events, now);
+      updatedAt = now;
+      writePersisted({
+        trackIds: tracks.map((t) => t.id),
+        updatedAt,
+        eligible: true,
+        algorithmVersion: ALGORITHM_VERSION,
+      });
+    }
+
+    set({ onRepeatTracks: tracks, eligible: true, updatedAt, hydrated: true });
   },
 
-  recordListeningEvent: async ({ track, listenSec, meaningful, completed, skipped }) => {
-    const prevRecords = get().records;
-    const nextRecords = applyListeningEventToRecords(prevRecords, {
-      track,
-      listenSec,
-      meaningful,
-      completed,
-      skipped,
-    });
-    set({ records: nextRecords });
+  evaluateAndRefresh: async (force = false) => {
+    const events = useAnalyticsStore.getState().events;
+    const now = Date.now();
+    const eligible = isOnRepeatEligible(events, now);
 
-    // Persist and refresh ranking after meaningful events
-    if (meaningful || completed) {
-      await get().refreshOnRepeat();
-    } else {
-      // Still persist skips/partial listens in background (non-blocking)
-      void writeListeningHistory({
-        records: nextRecords,
-        onRepeatIds: get().onRepeatTracks.map((t) => t.id),
-        onRepeatUpdatedAt: get().updatedAt,
-      }).catch(() => undefined);
+    if (!eligible) {
+      if (get().eligible || get().onRepeatTracks.length > 0) {
+        set({ onRepeatTracks: [], eligible: false, updatedAt: 0 });
+        removePersisted();
+      }
+      return;
+    }
+
+    const wasEligible = get().eligible;
+    const isStale = !get().updatedAt || now - get().updatedAt >= REFRESH_INTERVAL_MS;
+
+    if (force || !wasEligible || isStale || get().onRepeatTracks.length === 0) {
+      const tracks = rankOnRepeatTracks(events, now);
+      set({ onRepeatTracks: tracks, eligible: true, updatedAt: now });
+      writePersisted({
+        trackIds: tracks.map((t) => t.id),
+        updatedAt: now,
+        eligible: true,
+        algorithmVersion: ALGORITHM_VERSION,
+      });
     }
   },
 
   refreshOnRepeat: async () => {
-    const records = get().records;
-    const ranked = rankOnRepeatTracks(records);
-    const updatedAt = Date.now();
-    set({ onRepeatTracks: ranked, updatedAt });
+    await get().evaluateAndRefresh(true);
+  },
 
-    try {
-      await writeListeningHistory({
-        records,
-        onRepeatIds: ranked.map((t) => t.id),
-        onRepeatUpdatedAt: updatedAt,
-      });
-    } catch {
-      // non-fatal
-    }
+  reset: async () => {
+    set({ onRepeatTracks: [], eligible: false, updatedAt: 0 });
+    removePersisted();
   },
 
   saveAsPlaylist: (createPlaylist) => {
     const { onRepeatTracks, updatedAt } = get();
     const dateStr = new Date(updatedAt || Date.now()).toLocaleDateString();
     return createPlaylist('On Repeat (Saved)', onRepeatTracks, {
-      description: `Saved from On Repeat on ${dateStr}. Based on your listening history.`,
+      description: `Saved from On Repeat on ${dateStr}. Made for You.`,
     });
   },
 }));
 
-// Hydrate on module load (like libraryStore)
-void useOnRepeatStore.getState().hydrate();
-
 if (typeof window !== 'undefined') {
+  void useOnRepeatStore.getState().hydrate();
   (window as unknown as Record<string, unknown>).__onRepeatStore = useOnRepeatStore;
 }

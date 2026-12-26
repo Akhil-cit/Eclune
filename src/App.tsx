@@ -12,6 +12,7 @@ import OnlinePlaylistPage from '@/components/pages/OnlinePlaylistPage';
 import InsightsPage from '@/components/pages/InsightsPage';
 import { SyncPage } from '@/components/pages/SyncPage';
 import SearchPage from '@/components/pages/SearchPage';
+import CategoryPage from '@/components/pages/CategoryPage';
 import { PageErrorBoundary } from '@/components/ui/PageErrorBoundary';
 import NowPlaying from '@/components/player/NowPlaying';
 import SettingsPage from '@/components/pages/SettingsPage';
@@ -30,6 +31,30 @@ export default function App() {
     void useLibraryStore.getState().hydrate();
     void useUpdateStore.getState().hydrate();
     void useDiagnosticsStore.getState().hydrate();
+
+    const api = (window as unknown as {
+      electronAPI?: {
+        consumePendingSyncInvite?: () => Promise<string | null>;
+        onSyncDeepLink?: (cb: (url: string) => void) => () => void;
+      };
+    }).electronAPI;
+
+    const handleInviteUrl = (url: string) => {
+      if (!url) return;
+      try {
+        sessionStorage.setItem('eclune_pending_invite', url);
+      } catch {
+        // ignore
+      }
+      window.location.hash = '#/sync';
+      window.dispatchEvent(new Event('eclune-pending-invite'));
+    };
+
+    api?.consumePendingSyncInvite?.().then((url) => {
+      if (url) handleInviteUrl(url);
+    }).catch(() => {});
+    const unsub = api?.onSyncDeepLink?.((url) => handleInviteUrl(url));
+    return () => unsub?.();
   }, []);
 
   return (
@@ -46,6 +71,7 @@ export default function App() {
             }
           />
           <Route path="/library" element={<LibraryPage />} />
+          <Route path="/category/:id" element={<PageErrorBoundary pageName="Category"><CategoryPage /></PageErrorBoundary>} />
           <Route path="/sync" element={<PageErrorBoundary pageName="Music Sync"><SyncPage /></PageErrorBoundary>} />
           <Route path="/playlist/:id" element={<PlaylistDetailPage />} />
           <Route path="/artist/:id" element={<ArtistPage />} />

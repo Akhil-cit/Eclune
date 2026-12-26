@@ -60,6 +60,7 @@ export class PlaybackEngine extends EventTarget {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingRestoreTime: number | null = null;
   private lastProgressTime = 0;
+  private externalTrackEndHandler: ((track: Track | null) => boolean) | null = null;
 
   private constructor() {
     super();
@@ -229,7 +230,7 @@ export class PlaybackEngine extends EventTarget {
     let candidates: TrackAlternateSource[] = [];
     let failure = '';
     try {
-      candidates = await musicProviderManager.playbackCandidates(track, autoFallback, !!failedProvider);
+      candidates = await musicProviderManager.playbackCandidates(track, autoFallback, true);
       if (failedProvider) candidates.sort((a, b) => Number(a.provider === failedProvider) - Number(b.provider === failedProvider));
       for (const candidate of candidates) {
         if (seq !== this.loadSequence || this.userPaused) return;
@@ -393,7 +394,9 @@ export class PlaybackEngine extends EventTarget {
       this.clearRecoveryTimers();
       this.playing = false;
       this.setStatus('idle');
-      this.emit('ended', { track: this.getCurrentTrack() });
+      const endedTrack = this.getCurrentTrack();
+      this.emit('ended', { track: endedTrack });
+      if (this.externalTrackEndHandler?.(endedTrack)) return;
       void this.handleTrackEnded();
     });
 
@@ -554,6 +557,25 @@ export class PlaybackEngine extends EventTarget {
     return Number.isFinite(this.audio.currentTime) ? this.audio.currentTime : 0;
   }
 
+  public setPlaybackRate(rate: number): void {
+    const clamped = Math.max(0.9, Math.min(1.1, rate));
+    try {
+      (this.audio as HTMLAudioElement & { preservesPitch?: boolean; webkitPreservesPitch?: boolean }).preservesPitch = true;
+      (this.audio as HTMLAudioElement & { preservesPitch?: boolean; webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
+      this.audio.playbackRate = clamped;
+    } catch {
+      // ignore if browser rejects rate
+    }
+  }
+
+  public getPlaybackRate(): number {
+    return Number.isFinite(this.audio.playbackRate) ? this.audio.playbackRate : 1;
+  }
+
+  public setExternalTrackEndHandler(fn: ((track: Track | null) => boolean) | null): void {
+    this.externalTrackEndHandler = fn;
+  }
+
   public getDuration(): number {
     if (Number.isFinite(this.audio.duration) && this.audio.duration > 0) {
       return this.audio.duration;
@@ -563,6 +585,14 @@ export class PlaybackEngine extends EventTarget {
 
   public getStatus(): PlaybackStatus {
     return this.status;
+  }
+
+  public isPreparingOrBuffering(): boolean {
+    return this.status === 'loading' || this.status === 'buffering' || this.openingSequence !== null;
+  }
+
+  public getAudioReadyState(): number {
+    return this.audio.readyState;
   }
 
   public isPlaying(): boolean {
@@ -802,16 +832,10 @@ export class PlaybackEngine extends EventTarget {
   public async next(): Promise<void> {
     if (this.queue.length === 0) return;
 
-    if (this.repeatMode === 'one') {
-      this.seekTo(0);
-      await this.play();
-      return;
-    }
-
     const nextIndex = this.queueIndex + 1;
     if (nextIndex < this.queue.length) {
       await this.loadAndPlayIndex(nextIndex);
-    } else if (this.repeatMode === 'all') {
+    } else if (this.repeatMode === 'all' || this.repeatMode === 'one') {
       await this.loadAndPlayIndex(0);
     } else {
       this.pause();

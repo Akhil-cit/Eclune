@@ -7,6 +7,15 @@ const VERSION_QUALIFIER_PATTERNS: Array<[string, RegExp]> = [
   ['acoustic', /\b(acoustic|unplugged|stripped)\b/i],
   ['cover', /\b(cover|tribute|originally performed)\b/i],
   ['sped-up', /\b(sped\s*up|nightcore|slowed|reverb)\b/i],
+  ['female', /\b(female\s*(?:version|vocal|vocals)?)\b/i],
+  ['male', /\b(male\s*(?:version|vocal|vocals)?)\b/i],
+  ['duet', /\b(duet(?:\s+version)?)\b/i],
+  ['lang:tamil', /\b(tamil(?:\s+version)?)\b/i],
+  ['lang:telugu', /\b(telugu(?:\s+version)?)\b/i],
+  ['lang:hindi', /\b(hindi(?:\s+version)?)\b/i],
+  ['lang:malayalam', /\b(malayalam(?:\s+version)?)\b/i],
+  ['lang:kannada', /\b(kannada(?:\s+version)?)\b/i],
+  ['lang:punjabi', /\b(punjabi(?:\s+version)?)\b/i],
 ];
 
 const SOUNDTRACK_AND_FEATURE_PARENS_RE =
@@ -83,12 +92,50 @@ export function normalizeArtistName(artist: string): string {
     .trim();
 }
 
+export function getNormalizedArtistSet(track: Track): string[] {
+  const rawNames: string[] = [];
+  if (Array.isArray(track.artists) && track.artists.length > 0) {
+    for (const a of track.artists) {
+      if (a?.name) rawNames.push(a.name);
+    }
+  } else if (track.artist) {
+    for (const part of track.artist.split(/,|&|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b/i)) {
+      if (part.trim()) rawNames.push(part);
+    }
+  }
+  const normalized = rawNames
+    .map((n) =>
+      stripLatinDiacritics(normalizeUnicodeQuery(n))
+        .toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    )
+    .filter(Boolean);
+  return Array.from(new Set(normalized)).sort();
+}
+
+function areArtistsCompatible(a: Track, b: Track): boolean {
+  const setA = getNormalizedArtistSet(a);
+  const setB = getNormalizedArtistSet(b);
+  if (setA.length === 0 || setB.length === 0) return false;
+  if (setA.join('|') === setB.join('|')) return true;
+  const smaller = setA.length <= setB.length ? setA : setB;
+  const larger = new Set(setA.length <= setB.length ? setB : setA);
+  return smaller.every((name) => larger.has(name));
+}
+
+function areLanguagesCompatible(a: Track, b: Track): boolean {
+  const langA = ((a as Track & { language?: string }).language || '').trim().toLowerCase();
+  const langB = ((b as Track & { language?: string }).language || '').trim().toLowerCase();
+  if (!langA || !langB) return true;
+  return langA === langB;
+}
+
 export function getCanonicalTrackFingerprint(track: Track): string {
   const titleKey = canonicalizeTrackTitle(track.title);
-  const primaryArtist =
-    track.artists?.[0]?.name || track.artist || '';
-  const artistKey = normalizeArtistName(primaryArtist);
-  return `${titleKey}::${artistKey}`;
+  const versionSig = extractVersionSignature(track.title, track.explicit);
+  return `${titleKey}::${versionSig}`;
 }
 
 export function extractVersionSignature(title: string, explicit?: boolean): string {
@@ -221,8 +268,10 @@ export function collapseArtistTracks(
       for (const idx of candidateBuckets) {
         const rep = buckets[idx][0];
         if (
-          areDurationsCompatible(rep, track, durationWindowSec) ||
-          (track.isrc && rep.isrc && track.isrc.toUpperCase() === rep.isrc.toUpperCase())
+          (track.isrc && rep.isrc && track.isrc.toUpperCase() === rep.isrc.toUpperCase()) ||
+          (areDurationsCompatible(rep, track, durationWindowSec) &&
+            areArtistsCompatible(rep, track) &&
+            areLanguagesCompatible(rep, track))
         ) {
           buckets[idx].push(track);
           placed = true;

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Heart, ListMusic, ListPlus, Play, Shuffle } from 'lucide-react';
+import { ArrowLeft, Download, Heart, ListMusic, ListPlus, Play, RefreshCw, Shuffle } from 'lucide-react';
 import { VirtualizedTrackTable } from '@/components/ui/VirtualizedTrackTable';
+import { EcluneMoonLoader } from '@/components/ui/EcluneMoonLoader';
+import { getDiscoverPlaylistById } from '@/services/music/libraryDiscovery';
 import { musicProviderManager } from '@/services/music/provider';
 import type { OnlinePlaylist, Track } from '@/services/music/types';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -23,26 +25,35 @@ export function OnlinePlaylistPage() {
   const savedOnlinePlaylists = useLibraryStore((s) => s.savedOnlinePlaylists);
   const createPlaylist = useLibraryStore((s) => s.createPlaylist);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!id) return;
-    let cancelled = false;
+    const decoded = decodeURIComponent(id);
     setLoading(true);
     setError(null);
-    musicProviderManager
-      .getPlaylistDetail(decodeURIComponent(id))
-      .then((data) => {
-        if (!cancelled) setPlaylist(data);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load playlist');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const isSynthetic =
+        decoded.startsWith('chart:') ||
+        decoded.startsWith('lang:') ||
+        decoded.startsWith('genre:');
+      const data = isSynthetic
+        ? await getDiscoverPlaylistById(decoded)
+        : await musicProviderManager.getPlaylistDetail(decoded);
+      if (!data) {
+        setError('This collection is currently unavailable.');
+        setPlaylist(null);
+      } else {
+        setPlaylist(data);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load this collection.');
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const isSaved = playlist ? savedOnlinePlaylists.some((p) => p.id === playlist.id) : false;
 
@@ -67,15 +78,8 @@ export function OnlinePlaylistPage() {
 
   if (loading) {
     return (
-      <div className="p-8 space-y-6 animate-pulse">
-        <div className="h-8 w-24 bg-white/10 rounded-lg" />
-        <div className="flex items-end gap-6">
-          <div className="w-44 h-44 rounded-2xl bg-white/10" />
-          <div className="space-y-3">
-            <div className="h-8 w-64 bg-white/10 rounded" />
-            <div className="h-4 w-40 bg-white/10 rounded" />
-          </div>
-        </div>
+      <div className="p-8 min-h-[60vh] flex items-center justify-center">
+        <EcluneMoonLoader loading={loading} size="lg" label="Loading collection…" />
       </div>
     );
   }
@@ -90,7 +94,14 @@ export function OnlinePlaylistPage() {
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back
         </button>
-        <p className="text-sm text-red-300">{error ?? 'Playlist not found'}</p>
+        <p className="text-sm text-red-300">{error ?? 'Collection not found'}</p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white text-[#0a0a0a] text-xs font-semibold hover:bg-white/90 cursor-pointer"
+        >
+          <RefreshCw className="w-3.5 h-3.5" /> Retry
+        </button>
       </div>
     );
   }
@@ -115,7 +126,11 @@ export function OnlinePlaylistPage() {
         </div>
         <div className="space-y-2.5 text-center sm:text-left">
           <span className="text-[11px] uppercase tracking-widest text-white/45 font-medium">
-            Online Playlist · {playlist.provider}
+            {playlist.provider === 'charts'
+              ? 'Chart Collection'
+              : playlist.provider === 'discovery'
+                ? 'Eclune Discovery'
+                : `Online Playlist · ${playlist.provider}`}
           </span>
           <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
             {playlist.title}

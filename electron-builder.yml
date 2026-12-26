@@ -11,16 +11,25 @@ files:
   - dist-electron/**/*
 
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
         - x64
+
+protocols:
+  - name: Eclune Room Invite
+    schemes:
+      - eclune
 
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
 
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/

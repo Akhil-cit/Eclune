@@ -29,6 +29,7 @@ import { useImportStore } from '@/stores/importStore';
 import { useLibraryStore } from '@/stores/libraryStore';
 import { useClipboardStore } from '@/stores/clipboardStore';
 import { useOnRepeatStore } from '@/stores/onRepeatStore';
+import { OnRepeatArtwork } from '@/components/common/OnRepeatArtwork';
 import { usePlayerStore } from '@/stores/playerStore';
 
 type TrackSort = 'custom' | 'title' | 'artist' | 'album' | 'duration';
@@ -179,9 +180,9 @@ export function PlaylistDetailPage() {
     if (id === 'on-repeat') {
       return {
         title: 'On Repeat',
-        description: "The songs you can't stop listening to.",
-        badge: 'Auto Updated',
-        cover: onRepeatTracks.find((t) => t.cover)?.cover,
+        description: 'Made for You',
+        badge: 'Made for You',
+        cover: undefined as string | undefined,
         tracks: onRepeatTracks,
         createdAt: onRepeatUpdatedAt || undefined,
         sourcePlatform: undefined as string | undefined,
@@ -455,10 +456,10 @@ export function PlaylistDetailPage() {
           className="flex flex-col md:flex-row md:items-end gap-6 p-6 rounded-2xl bg-gradient-to-b from-white/[0.07] via-white/[0.02] to-transparent"
         >
         <div className="w-44 h-44 rounded-2xl bg-white/5 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center shadow-2xl">
-          {meta.cover ? (
+          {id === 'on-repeat' ? (
+            <OnRepeatArtwork size={176} className="w-full h-full" />
+          ) : meta.cover ? (
             <img src={meta.cover} alt={meta.title} className="w-full h-full object-cover" />
-          ) : id === 'on-repeat' ? (
-            <Repeat className="w-16 h-16 text-indigo-400" />
           ) : id === 'liked' ? (
             <Heart className="w-16 h-16 text-white/40" />
           ) : id === 'local' ? (
@@ -555,19 +556,6 @@ export function PlaylistDetailPage() {
           <Button variant="secondary" disabled={playableTracks.length === 0} onClick={handleShufflePlay}>
             <Shuffle className="w-4 h-4" />
             Shuffle Play
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={playableTracks.length === 0}
-            onClick={() =>
-              void startSmartMix(playableTracks, {
-                title: `${meta.title} Mix`,
-                seedTrackIds: playableTracks.slice(0, 5).map((t) => t.id),
-              })
-            }
-          >
-            <Sparkles className="w-4 h-4" />
-            Smart Mix
           </Button>
           <Button
             variant="secondary"

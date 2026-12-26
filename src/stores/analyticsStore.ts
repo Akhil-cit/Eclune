@@ -49,6 +49,9 @@ export const useAnalyticsStore = create<AnalyticsState>((set) => ({
       // ignore
     }
     set({ events: [], activeSession: null });
+    void import('@/stores/onRepeatStore').then(({ useOnRepeatStore }) => {
+      void useOnRepeatStore.getState().reset();
+    });
   },
 }));
 
@@ -77,6 +80,9 @@ export function initGlobalAnalytics(): void {
     ];
     saveEvents(nextEvents);
     useAnalyticsStore.setState({ events: nextEvents, activeSession: null });
+    void import('@/stores/onRepeatStore').then(({ useOnRepeatStore }) => {
+      void useOnRepeatStore.getState().evaluateAndRefresh();
+    });
   };
 
   usePlayerStore.subscribe((state, prev) => {
