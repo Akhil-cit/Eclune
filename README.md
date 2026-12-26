@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Akhil-cit/Eclune/releases">
-    <img src="https://img.shields.io/badge/version-0.3.0-ffffff?style=flat-square&labelColor=0d0d12" alt="Version 0.3.0" />
+  <a href="https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.0">
+    <img src="https://img.shields.io/badge/Windows-0.3.0-ffffff?style=flat-square&labelColor=0d0d12" alt="Windows 0.3.0" />
   </a>
-  <a href="https://github.com/Akhil-cit/Eclune/releases">
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-d4d4d8?style=flat-square&labelColor=0d0d12" alt="Platforms" />
+  <a href="https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.1">
+    <img src="https://img.shields.io/badge/Android-0.3.1-ffffff?style=flat-square&labelColor=0d0d12" alt="Android 0.3.1" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/license-Apache%202.0-a1a1aa?style=flat-square&labelColor=0d0d12" alt="Apache 2.0 License" />
@@ -80,9 +80,18 @@
 ## Getting Started
 
 ### Download Releases
-Prebuilt Windows installers (`Eclune.Setup.0.3.0.exe` with `latest.yml` and `.blockmap`) and checksums (`SHA256SUMS.txt`) are published on the [GitHub Releases](https://github.com/Akhil-cit/Eclune/releases) page.
+- **Windows (`v0.3.0`):** [Eclune-Setup-0.3.0.exe](https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.0) (with `latest.yml`, `.blockmap`, and `SHA256SUMS.txt`).
+- **Android (`v0.3.1`):** [Eclune-Android-0.3.1.apk](https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.1) (`versionCode 9`, production-signed).
 
-> **Android Release Status (`v0.3.0`):** Publication of the Android APK for `v0.3.0` is held pending production signing-key migration and Google Play Protect review (see [docs/SECURITY_AUDIT_ANDROID_PLAY_PROTECT.md](docs/SECURITY_AUDIT_ANDROID_PLAY_PROTECT.md)). Windows `v0.3.0` is released independently.
+> **Important Eclune Update — One-Time Android Migration (from `v0.2.x`):**  
+> Eclune has upgraded to a permanent, secure production signing key (`CN=Eclune Music, O=Eclune, C=IN`). A **one-time reinstall** is required for users running `v0.2.x` (future `v0.3.2+` updates will work normally in place):
+> 1. Open **Settings > Backup & Restore > Export Backup** and save to **Downloads**.
+> 2. Verify the backup file was saved successfully (includes playlists, Liked Songs, Listening Insights, history, settings, and lyrics offsets; app-private downloaded audio caches must be re-downloaded).
+> 3. Download **[Eclune-Android-0.3.1.apk](https://github.com/Akhil-cit/Eclune/releases/tag/v0.3.1)**.
+> 4. Uninstall the old `v0.2.x` Eclune app, then install `Eclune-Android-0.3.1.apk`.
+> 5. Import your saved backup via **Settings > Backup & Restore**.
+>
+> *Do not tap Retry Download on a signing-mismatch error — repeatedly downloading the APK will not resolve the certificate change.*
 
 ### Build from Source (Desktop)
 ```bash
